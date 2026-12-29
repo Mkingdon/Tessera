@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessera</title>
+<meta name="claude:search" content="Tessera, a photo review tool for photographers. Add JPEGs to see its histogram, waveform, vectorscope, Zone System false colour, colour palette, subject detection and sharpness map. An album mode compares up to about 30 shots for colour and tone consistency, with outlier flags and an optional reference look from photos you star. Dark neutral grey interface, runs entirely in the browser.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Tessera <span class="ver" id="verTag">v1.0</span></div>
+  <nav class="modes" role="tablist" aria-label="Mode">
+    <button id="tab-photo" role="tab" aria-selected="true">Photo</button>
+    <button id="tab-album" role="tab" aria-selected="false">Album</button>
+  </nav>
+  <div class="engine" id="engine" title="Subject detection engine"><span class="dot" id="engineDot"></span><span id="engineText">Subject model: loading</span></div>
+  <button class="btn aboutbtn" id="aboutBtn" aria-haspopup="dialog" title="About Tessera">About</button>
+</header>
+
+<dialog id="aboutDlg" aria-labelledby="aboutTitle">
+  <div class="about">
+    <div class="about-head">
+      <div><h1 id="aboutTitle">Tessera</h1><p class="muted">Version <span id="aboutVer">1.0</span> · 23 December 2026</p></div>
+      <button class="btn" id="aboutClose" aria-label="Close about">Close</button>
+    </div>
+    <p>Photo analyser for tone, colour, subject and sharpness, with album consistency checks.</p>
+    <p>Concept, direction and testing: <strong>Mike Kingdon</strong><br><a href="https://www.takingthemike.com" target="_blank" rel="noopener">www.takingthemike.com</a><br>Instagram <a href="https://www.instagram.com/taking_the_mike" target="_blank" rel="noopener">@taking_the_mike</a><br>Design and engineering: <strong>Claude</strong> (Anthropic)</p>
+    <p class="" style="margin-top:10px"><em>For me, photography is all about storytelling. I hope this app helps you create and share some memorable stories. &mdash; Mike</em></p>
+    <p class="" style="margin-top:4px"><em>Built from a photographer&rsquo;s brief and a lot of testing. I hope it saves you some time. &mdash; Claude</em></p>
+    <p class="note">Application runs within your browser and photos are never uploaded or leave your device. Free software under the MIT licence. Built with ONNX Runtime Web (MIT) and U²-Netp (Apache 2.0).</p>
+  </div>
+</dialog>
+
+<main id="photoView" class="wrap empty">
+  <section class="stage" aria-label="Photo">
+    <div class="dropbar" id="dropbar">
+      <label class="btn primary"><input type="file" id="file1" accept="image/jpeg,image/png,image/webp" multiple hidden>Add photos</label>
+      <span class="muted" id="dropHint">or drop JPEGs anywhere on this page. They join the album.</span>
+      <button class="btn" id="starBtn" aria-pressed="false" hidden title="Star this photo as part of the reference look">☆ Reference</button>
+      <span class="nav" id="nav" hidden><button class="btn" id="prevP" title="Previous photo (←)" aria-label="Previous photo">‹</button><button class="btn" id="nextP" title="Next photo (→)" aria-label="Next photo">›</button></span>
+      <span class="fname" id="fname"></span>
+    </div>
+    <div class="viewctl">
+      <div class="vgroup">
+      <div class="seg" id="viewSeg" role="group" aria-label="Overlay">
+        <button data-v="orig" aria-pressed="true">Original</button>
+        <button data-v="zones" aria-pressed="false">Zones</button>
+        <button data-v="clip" aria-pressed="false">Clipping</button>
+        <button data-v="subject" aria-pressed="false">Subject</button>
+        <button data-v="saliency" aria-pressed="false">Saliency</button>
+        <button data-v="sharp" aria-pressed="false">Sharpness</button>
+      </div>
+      <button class="chip probe" id="probeBtn" aria-pressed="false" title="Hover the photo to see where that spot sits on the scopes, zones, hue wheel and tint plot (P)">⌖ Probe</button>
+      </div>
+      <div class="guides" id="guideChips" role="group" aria-label="Composition guides">
+        <button class="chip" data-g="thirds" aria-pressed="false">Thirds</button>
+        <button class="chip" data-g="golden" aria-pressed="false">Golden</button>
+        <button class="chip" data-g="diag" aria-pressed="false">Diagonals</button>
+        <button class="chip" data-g="subject" aria-pressed="false">Subject box</button>
+      </div>
+    </div>
+    <div class="viewport" id="viewport">
+      <div class="emptystate" id="emptyPhoto"><b>No photo yet</b><span>Add JPEGs with the button above, or drop them anywhere on this page. Photos you add here also go into the Album tab, and the album's selected photo is what this view analyses.</span></div>
+      <div class="frame" id="frame"><canvas id="view"></canvas><div class="probe-ring" id="pRing" hidden></div><svg id="guides" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+      <div class="busy" id="busy"><span id="busyText">Analysing</span></div>
+    </div>
+    <div class="probebar" id="probeBar" hidden>
+      <i class="pswatch" id="pSw"></i>
+      <div class="pvals" id="pVals"><span class="muted">Move over the photo. On touch, press and drag.</span></div>
+      <div class="seg" id="probeSz" role="group" aria-label="Probe patch size" title="Patch averaged under the cursor, in pixels at analysis size"><button data-p="1" aria-pressed="false">1 px</button><button data-p="5" aria-pressed="true">5 px</button><button data-p="15" aria-pressed="false">15 px</button></div>
+    </div>
+    <div class="film" id="film" hidden aria-label="Photos in the album"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <aside class="panel" id="panel" aria-label="Analysis">
+    <section class="card"><h2>Reading <span class="tag">rule-of-thumb summary</span></h2><ul class="insights" id="insights"></ul></section>
+
+    <section class="card">
+      <div class="card-head"><h2>Scopes</h2>
+        <div class="seg" id="scopeSeg" role="group" aria-label="Scope">
+          <button data-s="hist" aria-pressed="true">Histogram</button><button data-s="wave" aria-pressed="false">RGB parade</button><button data-s="vec" aria-pressed="false">Vectorscope</button>
+        </div>
+      </div>
+      <div class="seg" id="histSeg" role="group" aria-label="Histogram channels" style="align-self:flex-start"><button data-m="rgb" aria-pressed="true">RGB</button><button data-m="luma" aria-pressed="false">Luma</button></div>
+      <canvas id="scope" class="scope"></canvas>
+      <p class="note" id="scopeNote"></p>
+    </section>
+
+    <section class="card"><h2>Tone</h2>
+      <dl class="stats" id="toneStats"></dl>
+      <div><div class="zbars" id="zbars"></div><p class="note" style="margin-top:6px">Zone System, 11 zones, one stop apart. Zone V = 18% grey = 46% signal.</p></div>
+      <div><div class="regions" id="regions"></div><div class="rlabels" id="rlabels"></div></div>
+      <p class="note" id="clipNote"></p>
+    </section>
+
+    <section class="card"><h2>Colour</h2>
+      <div class="pal" id="palette"></div>
+      <div class="cols2"><canvas id="wheel"></canvas>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="wc" id="warmBar"></div>
+          <dl class="stats" id="colorStats" style="grid-template-columns:1fr 1fr"></dl>
+        </div>
+      </div>
+      <div class="cols2"><canvas id="tint"></canvas><dl class="kv" id="tintKv"></dl></div>
+      <p class="note">Colour maths in OKLab. Hue wheel shows how much chroma sits at each hue. Tint plot shows the median colour of shadows, mids and highlights.</p>
+    </section>
+
+    <section class="card"><h2>Subject</h2><p class="note" id="subjEngine"></p><dl class="stats" id="subjStats"></dl><div id="subjPal" style="display:flex;flex-direction:column;gap:6px"></div></section>
+
+    <section class="card"><div class="card-head"><h2>Sharpness</h2><button class="btn" id="showSharp">Show map</button></div><dl class="stats" id="sharpStats"></dl><p class="note">Detail energy is the RMS of a Laplacian filter per block. It depends on content, noise and export sharpening, so read the map and the ratios, not the absolute number.</p></section>
+
+    <section class="card"><h2>Camera and file</h2><dl class="kv" id="exifKv"></dl><p class="note" id="iccNote"></p></section>
+  </aside>
+</main>
+
+<main id="albumView" class="album" hidden>
+  <div class="toolbar">
+    <label class="btn primary"><input type="file" id="fileAlbum" accept="image/jpeg,image/png,image/webp" multiple hidden>Add photos</label>
+    <button class="btn" id="multiBtn" aria-pressed="false" title="Select 2 to 4 photos to compare side by side">Compare mode</button>
+    <button class="btn" id="resetRef" hidden title="Unstar every photo and measure against the whole album again">Reset reference</button>
+    <label class="f">Order <select id="sortSel"><option value="name">Filename</option><option value="time">Capture time</option><option value="manual">Manual (drag cards)</option></select></label>
+    <label class="f">Sensitivity <input type="range" id="sens" min="0.5" max="2" step="0.1" value="1"><span class="mono" id="sensVal">1.0</span></label>
+    <button class="btn" id="clearAlbum">Clear</button>
+    <span class="muted" id="albumStatus" style="margin-left:auto"></span>
+  </div>
+  <div id="albumBody"></div>
+</main>
+
+<script src="vendor/ort.wasm.min.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/exif.js"></script>
+<script src="js/saliency.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/core.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
