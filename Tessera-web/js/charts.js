@@ -50,9 +50,20 @@
     [0, 0.25, 0.5, 0.75, 1].forEach(f => { const yy = Math.round(f * (rows - 1)) + 0.5; x.beginPath(); x.moveTo(0, yy); x.lineTo(w, yy); x.stroke(); });
   }
 
-  function vectorscope(c, R) {
+  function vectorscope(c, R, colMode) {
     const S = 300, cx = S / 2, rad = S / 2 - 18, x = setup(c, S, S), V = Analysis.VEC;
     x.fillStyle = css('--scope-bg'); x.fillRect(0, 0, S, S);
+    /* optional colour: the same BT.709 Cb/Cr to RGB maths as the plot, so each colour sits where it would plot */
+    const cbcrRGB = (cb, cr, yy) => { const r = yy + 1.5748 * cr, b = yy + 1.8556 * cb, g = (yy - 0.2126 * r - 0.0722 * b) / 0.7152, q = v => Math.max(0, Math.min(255, Math.round(v * 255))); return [q(r), q(g), q(b)]; };
+    if (colMode === 'bg') {
+      const img = x.getImageData(0, 0, c.width, c.height), k = c.width / S, d = img.data;
+      for (let py = 0; py < c.height; py++) for (let pxl = 0; pxl < c.width; pxl++) {
+        const dx = (pxl + 0.5) / k - cx, dy = (py + 0.5) / k - cx, rr = Math.hypot(dx, dy); if (rr > rad) continue;
+        const col = cbcrRGB(dx / rad * 0.5, -dy / rad * 0.5, 0.5), i = (py * c.width + pxl) * 4, a = 0.34;
+        d[i] = d[i] * (1 - a) + col[0] * a; d[i + 1] = d[i + 1] * (1 - a) + col[1] * a; d[i + 2] = d[i + 2] * (1 - a) + col[2] * a;
+      }
+      x.putImageData(img, 0, 0);
+    }
     let max = 1; for (let i = 0; i < R.vec.length; i++) if (R.vec[i] > max) max = R.vec[i];
     const lm = Math.log(1 + max * 0.3), cell = (rad * 2) / V;
     for (let gy = 0; gy < V; gy++) for (let gx = 0; gx < V; gx++) {
@@ -60,6 +71,12 @@
       const t = Math.min(1, Math.log(1 + v) / lm), px = cx + (gx + 0.5 - V / 2) * cell, py = cx + (gy + 0.5 - V / 2) * cell;
       if (Math.hypot(px - cx, py - cx) > rad * 1.42) continue;
       x.fillStyle = `rgba(160,235,190,${0.18 + 0.82 * t})`; x.fillRect(px - cell * 0.6, py - cell * 0.6, cell * 1.2, cell * 1.2);
+    }
+    if (colMode === 'rim') {
+      for (let deg = 0; deg < 360; deg += 1) {
+        const a0 = deg * Math.PI / 180, a1 = (deg + 1.3) * Math.PI / 180, col = cbcrRGB(Math.cos(a0) * 0.36, Math.sin(a0) * 0.36, 0.5);
+        x.strokeStyle = `rgb(${col[0]},${col[1]},${col[2]})`; x.lineWidth = 7; x.beginPath(); x.arc(cx, cx, rad + 6, -a0, -a1, true); x.stroke();
+      }
     }
     x.strokeStyle = 'rgba(255,255,255,0.22)'; x.lineWidth = 1;
     x.beginPath(); x.arc(cx, cx, rad, 0, 7); x.stroke(); x.beginPath(); x.arc(cx, cx, rad * 0.5, 0, 7); x.stroke();
@@ -96,7 +113,7 @@
     [1 / 3, 2 / 3, 1].forEach(f => { x.beginPath(); x.arc(cx, cx, range * f * scale, 0, 7); x.stroke(); });
     x.beginPath(); x.moveTo(8, cx); x.lineTo(S - 8, cx); x.moveTo(cx, 8); x.lineTo(cx, S - 8); x.stroke();
     x.fillStyle = css('--muted'); x.font = '10px ' + css('--mono'); x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('+b yellow', cx, 10); x.fillText('−b blue', cx, S - 8); x.textAlign = 'left'; x.fillText('+a red', S - 46, cx - 9); x.textAlign = 'right'; x.fillText('−a green', 52, cx - 9);
+    x.fillText('yellow', cx, 10); x.fillText('blue', cx, S - 8); x.textAlign = 'left'; x.fillText('red', S - 30, cx - 9); x.textAlign = 'right'; x.fillText('green', 38, cx - 9);
     for (const s of series) {
       const pts = s.pts.filter(Boolean);
       x.strokeStyle = s.color; x.lineWidth = 1.5; x.setLineDash(s.dash || []); x.beginPath();

@@ -5,7 +5,7 @@
   const pct = (v, d) => (v * 100).toFixed(d || 0) + '%';
   const MAXC = 4, CMPC = ['rgb(110,168,254)', 'rgb(255,170,70)', 'rgb(120,210,150)', 'rgb(235,120,200)'], CMPS = ['circle', 'square', 'triangle', 'diamond'], LET = 'ABCD';
   const ZN = Analysis.ZONE_NAMES, tick = () => new Promise(r => setTimeout(r, 0));
-  const S = { mode: 'photo', cur: null, view: 'orig', scope: 'hist', histMode: 'rgb', guides: {}, album: [], info: null, sens: 1, sort: 'name', sel: [], tab: 'grid', focus: null, multi: false, stars: new Set(), busy: false, dragId: null };
+  const S = { mode: 'photo', cur: null, view: 'orig', scope: 'hist', histMode: 'rgb', colMode: 'off', spiral: 0, guides: {}, album: [], info: null, sens: 1, sort: 'name', sel: [], tab: 'grid', focus: null, multi: false, stars: new Set(), busy: false, dragId: null };
 
   function toast(msg) {
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800);
@@ -13,19 +13,12 @@
   async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copied ' + text); } catch (e) { toast(text); } }
 
   /* ---------- about ---------- */
-  const VERSION = '1.0';
+  const VERSION = '1.2';
   document.title = 'Tessera ' + VERSION; $('verTag').textContent = 'v' + VERSION; $('aboutVer').textContent = VERSION;
   const dlg = $('aboutDlg');
   $('aboutBtn').onclick = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); };
   $('aboutClose').onclick = () => dlg.close();
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-
-  /* ---------- engine status ---------- */
-  Saliency.onState((st, err) => {
-    $('engineDot').className = 'dot ' + (st === 'ready' ? 'ready' : st === 'failed' ? 'failed' : 'loading');
-    $('engineText').textContent = st === 'ready' ? 'Subject model: U²-Netp, on-device' : st === 'failed' ? 'Subject model unavailable, using colour-contrast fallback' : 'Subject model: loading';
-    $('engine').title = st === 'failed' && err ? String(err.message || err) : 'Subject detection engine';
-  });
 
   /* ---------- mode switching ---------- */
   function setMode(m) {
@@ -43,21 +36,37 @@
   async function showFocus() {
     const tok = ++focusTok, R = getR(S.focus) || null;
     if (S.cur && S.cur !== R) { S.cur._f = null; if (S.cur.px && getR(S.cur.id)) S.cur.px = null; }
-    if (!R) { S.cur = null; $('photoView').classList.add('empty'); $('film').hidden = true; $('nav').hidden = true; $('fname').textContent = ''; $('starBtn').hidden = true; return; }
-    if (S.cur !== R) PR.pt = null;
+    if (!R) { S.cur = null; $('photoView').classList.add('empty'); $('film').hidden = true; $('nav').hidden = true; $('fname').textContent = ''; $('starBtn').hidden = true; $('rmCur').hidden = true; $('clearPhotos').hidden = !S.album.length; return; }
+    if (S.cur !== R) { PR.pt = null; PR.pinned = false; syncPin(); }
     if (S.cur !== R) { try { await Core.ensurePixels(R); } catch (e) { toast('Could not reopen ' + R.name); console.error(e); return; } if (tok !== focusTok) return; R._f = null; S.view = 'orig'; syncSeg('viewSeg', 'v', 'orig'); }
-    S.cur = R; $('photoView').classList.remove('empty'); renderPhoto(); renderFilm();
+    S.cur = R; $('photoView').classList.remove('empty'); renderPhoto(); renderFilm(); syncSpiralBtn();
   }
   function setFocus(id) { S.focus = id; if (!S.multi) S.sel = [id]; if (S.mode === 'photo') showFocus(); }
   function stepFocus(d) { const n = S.album.length; if (n < 2) return; const i = Math.max(0, S.album.findIndex(r => r.id === S.focus)); setFocus(S.album[(i + d + n) % n].id); }
   function renderFilm() {
-    const n = S.album.length, f = $('film'); f.hidden = n < 2; $('nav').hidden = n < 2; if (n < 2) return;
-    f.innerHTML = S.album.map(r => `<button data-f="${r.id}" aria-current="${r.id === S.focus}" title="${esc(r.name)}"><img src="${r.thumb}" alt="${esc(r.name)}" draggable="false">${S.stars.has(r.id) ? '<span class="fs" title="Reference photo">★</span>' : ''}<span class="sd ${stat(r)}"></span></button>`).join('');
+    const n = S.album.length, f = $('film'); f.hidden = n < 2; $('nav').hidden = n < 2; $('rmCur').hidden = !n || !S.cur; $('clearPhotos').hidden = !n; if (n < 2) return;
+    f.innerHTML = S.album.map(r => `<button data-f="${r.id}" aria-current="${r.id === S.focus}" title="${esc(r.name)}"><img src="${r.thumb}" alt="${esc(r.name)}" draggable="false"><span class="frm" role="button" data-frm="${r.id}" title="Remove ${esc(r.name)} from Tessera" aria-label="Remove ${esc(r.name)}">×</span>${S.stars.has(r.id) ? '<span class="fs" title="Reference photo">★</span>' : ''}<span class="sd ${stat(r)}"></span></button>`).join('');
     const cur = f.querySelector('[aria-current="true"]'); if (cur) { const l = cur.offsetLeft - f.clientWidth / 2 + cur.offsetWidth / 2; f.scrollLeft = Math.max(0, l); }
     requestAnimationFrame(fitFrame);
   }
   $('film').addEventListener('wheel', e => { const f = $('film'); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && f.scrollWidth > f.clientWidth) { f.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-  $('film').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) setFocus(+b.dataset.f); });
+  $('film').addEventListener('click', e => { const x = e.target.closest('[data-frm]'); if (x) { e.stopPropagation(); removePhoto(+x.dataset.frm); return; } const b = e.target.closest('[data-f]'); if (b) setFocus(+b.dataset.f); });
+  /* removing photos only forgets them inside Tessera, the files on disk are never touched */
+  function removePhoto(id) {
+    const i = S.album.findIndex(r => r.id === id); if (i < 0) return;
+    S.stars.delete(id); S.album = S.album.filter(r => r.id !== id);
+    if (S.focus === id) S.focus = S.album.length ? S.album[Math.min(i, S.album.length - 1)].id : null;
+    refreshAlbum(); if (S.mode === 'photo') showFocus();
+  }
+  function clearAllPhotos() {
+    if (!S.album.length) return;
+    if (!window.confirm('Remove all ' + S.album.length + ' photo' + (S.album.length === 1 ? '' : 's') + ' from Tessera?')) return;
+    S.album = []; S.stars.clear(); $('resetRef').hidden = true; S.sel = []; S.info = null; S.focus = null; PR.pt = null; PR.pinned = false; syncPin();
+    renderAlbum(); renderFilm(); if (S.mode === 'photo') showFocus();
+    $('clearPhotos').hidden = true; $('rmCur').hidden = true; $('photoView').classList.add('empty'); $('fname').textContent = '';
+  }
+  $('rmCur').onclick = () => { if (S.cur) removePhoto(S.cur.id); };
+  $('clearPhotos').onclick = clearAllPhotos;
   $('starBtn').onclick = () => { if (S.cur) toggleStar(S.cur.id); };
   $('prevP').onclick = () => stepFocus(-1); $('nextP').onclick = () => stepFocus(1);
   window.addEventListener('keydown', e => {
@@ -65,7 +74,8 @@
     if (e.key === 'ArrowLeft') { e.preventDefault(); stepFocus(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stepFocus(1); }
   });
   function maskF(R) { if (!R._f) { R._f = new Float32Array(R.mask.length); for (let i = 0; i < R.mask.length; i++) R._f[i] = R.mask[i] / 255; } return R._f; }
-  function syncSeg(id, key, val) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset[key] === val)); }
+  function syncSeg(id, key, val) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset[key] === val)); if (id === 'viewSeg') syncMapBtns(); }
+  function syncMapBtns() { [['showSharp', 'sharp'], ['showSubj', 'subject']].forEach(([id, v]) => { const b = $(id); b.setAttribute('aria-pressed', S.view === v); b.textContent = S.view === v ? 'Hide map' : 'Show map'; }); }
 
   function fitFrame() {
     const R = S.cur; if (!R) return; const vp = $('viewport'), cw = vp.clientWidth - 22, ch = vp.clientHeight - 22; if (cw < 10 || ch < 10) return;
@@ -77,12 +87,34 @@
     ctx.putImageData(S.view === 'orig' ? R.px : Analysis.overlay(R.px, R, S.view, maskF(R)), 0, 0);
     renderGuides(); renderLegend();
   }
+  /* golden spiral: quarter arcs in successive squares of a golden rectangle, stretched to the photo's frame.
+     A non-square photo has 4 distinct orientations that fit it (flip across and down); a square photo has 8. */
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const spiralCount = ar => Math.abs(ar - 1) < 0.06 ? 8 : 4;
+  function spiralSVG(idx, ar) {
+    const n = spiralCount(ar), o = idx % n, tr = n === 8 ? o >= 4 : false, fx = !!(o & 1), fy = !!(o & 2);
+    const portrait = ar < 0.94, T = (u, v) => { let x = u / PHI, y = v; if (portrait !== tr) { const t = x; x = y; y = t; } if (fx) x = 1 - x; if (fy) y = 1 - y; return [x * 1000, y * 1000]; };
+    const swap = portrait !== tr, rev = (fx ? 1 : 0) ^ (fy ? 1 : 0) ^ (swap ? 1 : 0), sweep = rev ? 0 : 1, sx = swap ? 1 : 1 / PHI, sy = swap ? 1 / PHI : 1;
+    let x0 = 0, y0 = 0, x1 = PHI, y1 = 1, d = '', first = true;
+    for (let i = 0; i < 11; i++) {
+      const k = i % 4; let s, ent, ext;
+      if (k === 0) { s = y1 - y0; ent = [x0, y1]; ext = [x0 + s, y0]; x0 += s; }
+      else if (k === 1) { s = x1 - x0; ent = [x0, y0]; ext = [x0 + s, y0 + s]; y0 += s; }
+      else if (k === 2) { s = y1 - y0; ent = [x1, y0]; ext = [x1 - s, y0 + s]; x1 -= s; }
+      else { s = x1 - x0; ent = [x1, y1]; ext = [x1 - s, y1 - s]; y1 -= s; }
+      const e = T(ent[0], ent[1]), q = T(ext[0], ext[1]);
+      if (first) { d += `M${e[0].toFixed(1)} ${e[1].toFixed(1)}`; first = false; }
+      d += `A${(s * sx * 1000).toFixed(1)} ${(s * sy * 1000).toFixed(1)} 0 0 ${sweep} ${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+    }
+    return `<path d="${d}" fill="none" stroke="rgba(255,210,120,.92)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  }
   function renderGuides() {
     const R = S.cur, g = S.guides, ln = (x1, y1, x2, y2, c, d) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c || 'rgba(255,255,255,.75)'}" stroke-width="1.3" vector-effect="non-scaling-stroke" ${d ? 'stroke-dasharray="6 5"' : ''}/>`;
     let out = '';
     if (g.thirds) out += ln(333.3, 0, 333.3, 1000) + ln(666.7, 0, 666.7, 1000) + ln(0, 333.3, 1000, 333.3) + ln(0, 666.7, 1000, 666.7);
     if (g.golden) out += ln(381.97, 0, 381.97, 1000, 'rgba(255,210,120,.85)') + ln(618.03, 0, 618.03, 1000, 'rgba(255,210,120,.85)') + ln(0, 381.97, 1000, 381.97, 'rgba(255,210,120,.85)') + ln(0, 618.03, 1000, 618.03, 'rgba(255,210,120,.85)');
     if (g.diag) out += ln(0, 0, 1000, 1000, null, true) + ln(1000, 0, 0, 1000, null, true);
+    if (g.spiral) out += spiralSVG(S.spiral, R.aw / R.ah);
     const s = R.subject;
     if (g.subject && s.valid) {
       const b = s.bbox, c = '#6ea8fe';
@@ -96,7 +128,7 @@
     if (v === 'orig') { el.innerHTML = `<span>${R.aw}×${R.ah} analysed${R.nw !== R.aw ? ' (downsized from ' + R.nw + '×' + R.nh + ')' : ''}</span>`; return; }
     if (v === 'zones') { el.innerHTML = '<div class="zchips">' + ZN.map((n, i) => `<span class="zchip" style="background:${Analysis.ZONE_COLORS[i]}" title="Zone ${n}: ${i === 0 ? 0 : Analysis.ZONE_EDGES[i - 1]}–${i === 10 ? 100 : Analysis.ZONE_EDGES[i]} IRE">${n}<small>${pct(R.zones[i], R.zones[i] < 0.1 ? 1 : 0)}</small></span>`).join('') + '</div>'; return; }
     if (v === 'clip') { el.innerHTML = `<span style="color:#ff6a6a">■ any channel ≥ 254 (${pct(R.clip.hiChan, 2)})</span><span style="color:#6a8cff">■ all channels ≤ 2 (${pct(R.clip.loChan, 2)})</span>`; return; }
-    if (v === 'subject') { el.innerHTML = `<span>${R.subject.valid ? 'Subject kept in colour, background dimmed and desaturated.' : 'No distinct subject found, so the whole frame is shown dimmed or intact as the mask dictates.'} Engine: ${R.subject.engine === 'model' ? 'U²-Netp' : 'colour-contrast fallback'}.</span>`; return; }
+    if (v === 'subject') { el.innerHTML = `<span>${R.subject.valid ? 'Subject kept in colour, background dimmed and desaturated.' : 'No distinct subject found, so the whole frame is shown dimmed or intact as the mask dictates.'} Detection: ${R.subject.engine === 'model' ? 'on-device model' : 'colour-contrast fallback'}.</span>`; return; }
     if (v === 'saliency') { el.innerHTML = '<span>Low</span><div class="grad"></div><span>High saliency</span>'; return; }
     if (v === 'sharp') { el.innerHTML = '<span>Soft</span><div class="grad"></div><span>Sharp, relative to this frame’s sharpest 5%</span>'; }
   }
@@ -105,6 +137,7 @@
     const R = S.cur; if (!R) return;
     const n = S.album.length, i = S.album.indexOf(R), st = stat(R), rn = S.info ? S.info.refN : 0, starred = S.stars.has(R.id);
     $('fname').innerHTML = `${n > 1 ? (i + 1) + ' of ' + n + ' · ' : ''}${esc(R.name)}${n >= 5 || rn ? ` <span class="pill ${st}" title="Distance from ${rn ? 'your reference look (starred photos)' : 'this album’s typical look'}. See the Album tab.">${statLabel[st]} ${R.drift.toFixed(1)}</span>` : ''}`;
+    $('rmCur').hidden = false; $('clearPhotos').hidden = false;
     const sb = $('starBtn'); sb.hidden = false; sb.setAttribute('aria-pressed', starred); sb.textContent = (starred ? '★' : '☆') + ' Reference';
     renderView(); renderInsights(); renderScope(); renderTone(); renderColor(); renderSubject(); renderSharp(); renderExif();
     probeSoon();
@@ -150,7 +183,8 @@
     $('histSeg').hidden = S.scope !== 'hist';
     if (S.scope === 'hist') { Charts.histogram(c, R, S.histMode); note.textContent = 'sRGB signal levels, 0–100 IRE left to right. Square-root height scale so small counts stay visible.'; }
     else if (S.scope === 'wave') { Charts.waveform(c, R); note.textContent = 'Each channel’s level (vertical) at each horizontal position of the frame, red, green and blue left to right.'; }
-    else { Charts.vectorscope(c, R); note.textContent = 'BT.709 chroma. Boxes are 75% colour targets. The dashed line is the skin-tone line.'; }
+    else { Charts.vectorscope(c, R, S.colMode); note.textContent = 'BT.709 chroma. Boxes are 75% colour targets. The dashed line is the skin-tone line.'; }
+    $('colBtn').hidden = S.scope !== 'vec';
   }
   function dl(el, rows) { el.innerHTML = rows.filter(Boolean).map(([k, v, u]) => `<div><dt>${esc(k)}</dt><dd>${v}${u ? ` <small>${esc(u)}</small>` : ''}</dd></div>`).join(''); }
   function renderTone() {
@@ -178,26 +212,27 @@
     dl($('colorStats'), [['Warm / cool', `${pct(c.warmShare)} / ${pct(c.coolShare)}`], ['Warmth index', (c.warmth > 0 ? '+' : '') + (c.warmth * 100).toFixed(0)], ['Mean chroma', (c.Cmean * 100).toFixed(1)], ['High-chroma pixels', pct(c.highChroma, 1), 'C > 15']]);
     const t = c.tints, series = [{ color: '#d0d0d0', pts: [['S', t.shadows], ['M', t.mids], ['H', t.highlights]].map(([l, x]) => x && { a: x.a, b: x.b, L: x.L, label: l }), fill: p => rgbCss(0.62, p.a * 3, p.b * 3) }];
     Charts.tintPlot($('tint'), series);
-    $('tintKv').innerHTML = [['Shadows', t.shadows], ['Mids', t.mids], ['Highlights', t.highlights]].map(([n, x]) => `<dt>${n}</dt><dd>${x ? `${tintName(x)}<br>a ${(x.a * 100).toFixed(1)}  b ${(x.b * 100).toFixed(1)}` : 'n/a'}</dd>`).join('');
+    $('tintKv').innerHTML = [['Shadows', t.shadows], ['Mids', t.mids], ['Highlights', t.highlights]].map(([n, x]) => `<dt>${n}</dt><dd>${x ? `${tintName(x)}<br>${Math.abs(x.a * 100).toFixed(1)} ${x.a < 0 ? 'green' : 'red'}, ${Math.abs(x.b * 100).toFixed(1)} ${x.b < 0 ? 'blue' : 'yellow'}` : 'n/a'}</dd>`).join('');
   }
 
   /* ---------- subject / sharpness / exif ---------- */
   function renderSubject() {
-    const R = S.cur, s = R.subject, eng = s.engine === 'model' ? `Detected with U²-Netp on-device (${s.ms} ms).` : 'Model unavailable here, so this is a colour-contrast estimate. Expect rougher masks.';
-    $('subjEngine').textContent = eng;
-    if (!s.valid) { $('subjStats').innerHTML = `<div style="grid-column:1/-1"><dd style="font-family:var(--sans);font-size:13.5px">${s.area > 0.85 ? 'The selected area covers most of the frame, so there is no distinct subject to measure.' : 'No distinct subject found (selected area ' + pct(s.area, 1) + ' of the frame).'}</dd></div>`; $('subjPal').innerHTML = ''; return; }
+    const R = S.cur, s = R.subject, eng = s.engine === 'model' ? '' : 'Detection model unavailable here, so this is a colour-contrast estimate. Expect rougher outlines.';
+    $('subjEngine').textContent = eng; $('subjEngine').hidden = !eng;
+    const det = ['Detection', s.engine === 'model' ? 'AI model' : 'Colour contrast', s.engine === 'model' ? 'U²-Netp' : 'fallback'];
+    if (!s.valid) { dl($('subjStats'), [det]); $('subjStats').insertAdjacentHTML('afterbegin', `<div style="grid-column:1/-1"><dd style="font-family:var(--sans);font-size:13.5px">${s.area > 0.85 ? 'The selected area covers most of the frame, so there is no distinct subject to measure.' : 'No distinct subject found (selected area ' + pct(s.area, 1) + ' of the frame).'}</dd></div>`); $('subjPal').innerHTML = ''; return; }
     const edges = Object.keys(s.contact).filter(k => s.contact[k]), b = s.bbox;
     dl($('subjStats'), [
-      ['Size', pct(s.area), 'of frame'], ['Box', `${((b.x1 - b.x0) * 100).toFixed(0)}×${((b.y1 - b.y0) * 100).toFixed(0)}`, '% of frame'],
-      ['Centre', `${(s.cx * 100).toFixed(0)}, ${(s.cy * 100).toFixed(0)}`, '% x, y'], ['Nearest third', s.thirds.name, (s.thirds.dist * 100).toFixed(0) + '% of diagonal away'],
-      ['Brightness vs background', (s.lumSep > 0 ? '+' : '') + s.lumSep.toFixed(1), 'stops'], ['Colour difference', s.de.toFixed(0), 'ΔE'],
-      ['Sharpness vs sharpest', s.sharpVsBest === null ? 'n/a' : Math.round(s.sharpVsBest * 100) + '%', 'subject ÷ frame P95'], ['Frame contact', edges.length ? edges.join(', ') : 'none']]);
+      ['Subject size', pct(s.area), 'of frame'], ['Subject box', `${((b.x1 - b.x0) * 100).toFixed(0)} × ${((b.y1 - b.y0) * 100).toFixed(0)}`, '% of frame'],
+      ['Subject centre', `${(s.cx * 100).toFixed(0)}, ${(s.cy * 100).toFixed(0)}`, '% across, down'], ['Closest third', s.thirds.name, (s.thirds.dist * 100).toFixed(0) + '% away'],
+      ['Brightness vs background', (s.lumSep > 0 ? '+' : '') + s.lumSep.toFixed(1), s.lumSep >= 0 ? 'stops brighter' : 'stops darker'], ['Colour difference', s.de.toFixed(0), 'higher = more different'],
+      ['Sharpness vs frame best', s.sharpVsBest === null ? 'n/a' : Math.round(s.sharpVsBest * 100) + '%', 'of the sharpest detail'], ['Touches frame edge', edges.length ? edges.join(', ') : 'none'], det]);
     $('subjPal').innerHTML = `<div class="note">Subject palette</div>${stripHTML(s.paletteS)}<div class="note">Background palette</div>${stripHTML(s.paletteB)}`;
   }
   function sharpLabel(p95) { return p95 < 4 ? 'soft' : p95 < 12 ? 'slightly soft' : p95 < 30 ? 'moderate' : 'crisp'; }
   function renderSharp() {
     const R = S.cur, sh = R.sharp, s = R.subject;
-    dl($('sharpStats'), [['Detail energy (P95)', sh.p95.toFixed(1), sharpLabel(sh.p95)], ['Median block', sh.p50.toFixed(1)], s.valid && s.subjSharp !== null ? ['Subject area', s.subjSharp.toFixed(1)] : null, s.valid && s.bgSharp !== null ? ['Background', s.bgSharp.toFixed(1)] : null, s.valid && s.subjSharp && s.bgSharp ? ['Subject ÷ background', (s.subjSharp / Math.max(0.1, s.bgSharp)).toFixed(1) + '×'] : null]);
+    dl($('sharpStats'), [['Sharpest detail', sh.p95.toFixed(1), sharpLabel(sh.p95)], ['Typical detail', sh.p50.toFixed(1)], s.valid && s.subjSharp !== null ? ['Subject', s.subjSharp.toFixed(1)] : null, s.valid && s.bgSharp !== null ? ['Background', s.bgSharp.toFixed(1)] : null, s.valid && s.subjSharp && s.bgSharp ? ['Subject vs background', (s.subjSharp / Math.max(0.1, s.bgSharp)).toFixed(1) + '×'] : null]);
   }
   function renderExif() {
     const R = S.cur, rows = Exif.describe(R.exif);
@@ -208,7 +243,7 @@
   }
 
   /* ---------- probe: where does the pixel under the cursor sit on the scopes? ---------- */
-  const PR = { on: false, size: 5, pt: null, raf: 0 };
+  const PR = { on: false, size: 5, pt: null, raf: 0, pinned: false };
   ['scope', 'wheel', 'tint'].forEach(id => { const cv = $(id), w = document.createElement('div'); w.className = 'ovw'; cv.parentNode.insertBefore(w, cv); w.appendChild(cv); const ov = document.createElement('canvas'); ov.className = 'ov'; ov.setAttribute('aria-hidden', 'true'); w.appendChild(ov); cv._ov = ov; });
   function ovCtx(cv) {
     const ov = cv._ov, ar = (cv.style.aspectRatio || '').split('/').map(parseFloat), w = ar[0] || cv.width || 1, h = ar[1] || cv.height || 1;
@@ -232,7 +267,7 @@
     ['scope', 'wheel', 'tint'].forEach(id => ovCtx($(id)));
     document.querySelectorAll('#zbars .zb.hot, #regions span.hot, #palette .sw.hot').forEach(e => e.classList.remove('hot'));
     $('pRing').hidden = true;
-    $('pSw').style.background = '#222'; $('pVals').innerHTML = '<span class="muted">Move over the photo. On touch, press and drag.</span>';
+    $('pSw').style.background = '#222'; $('pVals').innerHTML = '<span class="muted">Hover the photo, then click to pin. On touch, tap or drag.</span>';
   }
   function probeDraw() {
     const R = S.cur; if (!PR.on || !R || !PR.pt || !R.px) { probeClear(); return; }
@@ -274,29 +309,45 @@
     /* ring on the photo */
     const fr = $('frame'), ring = $('pRing'), sc = fr.clientWidth / R.aw, side = Math.max(11, P.w * sc); ring.hidden = false; ring.style.width = side + 'px'; ring.style.height = side + 'px'; ring.style.left = (P.fx * fr.clientWidth) + 'px'; ring.style.top = (P.fy * fr.clientHeight) + 'px';
     /* readout strip */
-    const rel = R.sharp.p95 > 0 ? Math.round(P.detail / R.sharp.p95 * 100) : 0, tn = P.C < 0.02 ? 'neutral' : hueName(P.h);
+    const tn = P.C < 0.02 ? 'neutral' : hueName(P.h);
+    ring.classList.toggle('pinned', PR.pinned);
     $('pSw').style.background = hex;
-    $('pVals').innerHTML = `<span><b>${hex.toUpperCase()}</b> <span class="muted">RGB</span> ${P.r} ${P.g} ${P.b}</span><span><span class="muted">IRE</span> ${P.ire.toFixed(0)} · <span class="muted">Zone</span> ${ZN[P.zone]}</span><span><span class="muted">L</span> ${(P.lab[0] * 100).toFixed(0)} <span class="muted">C</span> ${(P.C * 100).toFixed(0)} <span class="muted">H</span> ${P.C < 0.02 ? '–' : P.h.toFixed(0) + '°'} ${tn}</span><span><span class="muted">Detail</span> ${P.detail.toFixed(1)} (${rel}% of sharpest)</span>${P.inside === null ? '' : `<span><span class="muted">Subject</span> ${P.inside ? 'inside' : 'outside'}</span>`}<span class="muted">${P.w}×${P.w} px patch, x ${(P.fx * 100).toFixed(0)}% y ${(P.fy * 100).toFixed(0)}%</span>`;
+    $('pVals').innerHTML = `<span><b>${hex.toUpperCase()}</b> <span class="muted">RGB</span> ${P.r} ${P.g} ${P.b}</span><span><span class="muted">IRE</span> ${P.ire.toFixed(0)} · <span class="muted">Zone</span> ${ZN[P.zone]}</span><span><span class="muted">L</span> ${(P.lab[0] * 100).toFixed(0)} <span class="muted">C</span> ${(P.C * 100).toFixed(0)} <span class="muted">H</span> ${P.C < 0.02 ? '–' : P.h.toFixed(0) + '°'} ${tn}</span>${P.inside === null ? '' : `<span><span class="muted">Subject</span> ${P.inside ? 'inside' : 'outside'}</span>`}<span class="muted">${P.w}×${P.w} px patch, x ${(P.fx * 100).toFixed(0)}% y ${(P.fy * 100).toFixed(0)}%${PR.pinned ? ' · pinned' : ''}</span>`;
   }
   const probeSoon = () => { if (!PR.raf) PR.raf = requestAnimationFrame(() => { PR.raf = 0; probeDraw(); }); };
   function probeSet(e) { if (!PR.on || !S.cur) return; const r = $('view').getBoundingClientRect(); PR.pt = [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; probeSoon(); }
-  $('view').addEventListener('pointermove', probeSet);
-  $('view').addEventListener('pointerdown', e => { probeSet(e); if (e.pointerType !== 'mouse' && e.target.setPointerCapture) { try { e.target.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } } });
-  $('view').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { PR.pt = null; probeSoon(); } });
+  /* Mouse: the probe follows the cursor until you click, which pins it. A click elsewhere moves the pin.
+     Touch: press and drag places it, and it stays where you lift your finger. Reset (or Esc) frees it. */
+  function syncPin() { const b = $('probeReset'); b.hidden = !PR.on; b.disabled = !PR.pinned; }
+  function unpin() { PR.pinned = false; PR.pt = null; syncPin(); probeSoon(); }
+  $('view').addEventListener('pointermove', e => { if (!PR.pinned || (e.buttons & 1)) probeSet(e); });
+  $('view').addEventListener('pointerdown', e => { if (!PR.on || !S.cur) return; probeSet(e); PR.pinned = true; syncPin(); if (e.pointerType !== 'mouse' && e.target.setPointerCapture) { try { e.target.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } } });
+  $('view').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !PR.pinned) { PR.pt = null; probeSoon(); } });
+  $('probeReset').onclick = unpin;
   function setProbe(on) {
     PR.on = on; $('probeBtn').setAttribute('aria-pressed', on); $('probeBar').hidden = !on; $('view').classList.toggle('probing', on);
-    if (!on) PR.pt = null; probeDraw(); requestAnimationFrame(() => { fitFrame(); probeDraw(); });
+    if (!on) { PR.pt = null; PR.pinned = false; } syncPin(); probeDraw(); requestAnimationFrame(() => { fitFrame(); probeDraw(); });
   }
   $('probeBtn').onclick = () => setProbe(!PR.on);
   document.querySelectorAll('#probeSz button').forEach(b => b.onclick = () => { PR.size = +b.dataset.p; syncSeg('probeSz', 'p', String(PR.size)); probeSoon(); });
-  window.addEventListener('keydown', e => { if (S.mode === 'photo' && !dlg.open && S.cur && (e.key === 'p' || e.key === 'P') && !e.altKey && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '')) setProbe(!PR.on); });
+  window.addEventListener('keydown', e => { if (S.mode === 'photo' && !dlg.open && S.cur && (e.key === 'p' || e.key === 'P') && !e.altKey && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '')) setProbe(!PR.on); else if (S.mode === 'photo' && !dlg.open && PR.on && PR.pinned && e.key === 'Escape') unpin(); });
 
   /* ---------- photo mode events ---------- */
   document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => { if (!S.cur) return; S.view = b.dataset.v; syncSeg('viewSeg', 'v', S.view); renderView(); });
-  document.querySelectorAll('#guideChips button').forEach(b => b.onclick = () => { S.guides[b.dataset.g] = !S.guides[b.dataset.g]; b.setAttribute('aria-pressed', !!S.guides[b.dataset.g]); if (S.cur) renderGuides(); });
+  function syncSpiralBtn() { const b = $('spiralBtn'), on = !!S.guides.spiral, n = S.cur ? spiralCount(S.cur.aw / S.cur.ah) : 4; b.setAttribute('aria-pressed', on); b.textContent = on ? `Spiral ${(S.spiral % n) + 1}/${n}` : 'Spiral'; }
+  document.querySelectorAll('#guideChips button').forEach(b => b.onclick = () => {
+    if (b.dataset.g === 'spiral') {
+      const n = S.cur ? spiralCount(S.cur.aw / S.cur.ah) : 4;
+      if (!S.guides.spiral) { S.guides.spiral = true; S.spiral = 0; } else if (S.spiral + 1 < n) S.spiral++; else { S.guides.spiral = false; S.spiral = 0; }
+      syncSpiralBtn(); if (S.cur) renderGuides(); return;
+    }
+    S.guides[b.dataset.g] = !S.guides[b.dataset.g]; b.setAttribute('aria-pressed', !!S.guides[b.dataset.g]); if (S.cur) renderGuides();
+  });
   document.querySelectorAll('#scopeSeg button').forEach(b => b.onclick = () => { S.scope = b.dataset.s; syncSeg('scopeSeg', 's', S.scope); if (S.cur) { renderScope(); probeSoon(); } });
+  $('colBtn').onclick = () => { S.colMode = S.colMode === 'off' ? 'bg' : S.colMode === 'bg' ? 'rim' : 'off'; $('colBtn').setAttribute('aria-pressed', S.colMode !== 'off'); $('colBtn').textContent = 'Colourise: ' + (S.colMode === 'off' ? 'Off' : S.colMode === 'bg' ? 'Background' : 'Rim'); if (S.cur) { renderScope(); probeSoon(); } };
   document.querySelectorAll('#histSeg button').forEach(b => b.onclick = () => { S.histMode = b.dataset.m; syncSeg('histSeg', 'm', S.histMode); if (S.cur) { renderScope(); probeSoon(); } });
-  $('showSharp').onclick = () => { if (!S.cur) return; S.view = 'sharp'; syncSeg('viewSeg', 'v', 'sharp'); renderView(); $('viewport').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  function toggleMap(v) { if (!S.cur) return; const on = S.view !== v; S.view = on ? v : 'orig'; syncSeg('viewSeg', 'v', S.view); renderView(); if (on) $('viewport').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  $('showSharp').onclick = () => toggleMap('sharp'); $('showSubj').onclick = () => toggleMap('subject');
   $('panel').addEventListener('click', e => { const b = e.target.closest('[data-hex]'); if (b) copy(b.dataset.hex); });
   $('file1').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
   window.addEventListener('resize', fitFrame);
@@ -344,7 +395,7 @@
     const rn = info.refN, lead = rn ? 'reference' : 'album';
     let html = `<section class="card sum"><div style="display:flex;flex-direction:column;gap:8px"><h2>${rn ? 'Reference palette <span class="tag">★ ' + rn + ' starred</span>' : 'Album palette'}</h2>
       <div class="strip" style="height:30px">${info.palette.map(p => `<i style="width:${p.share * 100}%;background:${p.hex}" title="${p.hex} ${pct(p.share)}"></i>`).join('')}</div>
-      <p class="note">${rn ? `Pooled from your ${rn} starred photo${rn > 1 ? 's' : ''}. Every photo is measured against this reference look, in units of the album’s normal spread. Scene content still moves these numbers, so treat a flag as a prompt to look.` : `Pooled from every photo. Flags measure distance from this album’s own typical look, not from a target look. Star the photos whose colour you like most (★ on a card) to make them the reference look instead. Scene content also moves these numbers: a blue-sky frame reads cooler than a portrait even with identical grading, so treat a flag as a prompt to look.${info.small ? ' With fewer than 5 photos the typical look is unreliable.' : ''}`}</p>${rn ? '<div class="refnote"><button class="btn" data-resetref>Reset reference</button></div>' : ''}</div>
+      <p class="note">${rn ? `Average of your ${rn} starred photo${rn > 1 ? 's' : ''}. Photos are measured against this look.` : `Average of all photos.${info.small ? ' Fewer than 5 photos: the typical look is unreliable.' : ''}`}</p>${rn ? '<div class="refnote"><button class="btn" data-resetref>Reset reference</button></div>' : ''}</div>
       <div style="display:flex;flex-direction:column;gap:8px"><h2>${n} photo${n > 1 ? 's' : ''}: <span style="color:var(--ok)">${counts.ok} OK</span> · <span style="color:var(--warn)">${counts.check} check</span> · <span style="color:var(--bad)">${counts.off} off</span></h2>
       <p class="note" style="margin:0">${rn ? 'Reference look (median of starred photos)' : 'Album median'}</p><dl class="stats" style="grid-template-columns:repeat(4,1fr)"><div><dt>Brightness</dt><dd>${fmt('bright')}</dd></div><div><dt>Contrast</dt><dd>${fmt('contrast')}</dd></div><div><dt>Chroma</dt><dd>${fmt('chroma')}</dd></div><div><dt>Warmth</dt><dd>${fmt('warmth', 0)}</dd></div></dl></div></section>
       <div class="seg" id="albumTabs" style="align-self:flex-start" role="group" aria-label="Album view"><button data-t="grid" aria-pressed="${S.tab === 'grid'}">Overview</button><button data-t="seq" aria-pressed="${S.tab === 'seq'}">Sequence</button><button data-t="cmp" aria-pressed="${S.tab === 'cmp'}">Compare${S.multi && S.sel.length > 1 ? ' (' + S.sel.length + ')' : ''}</button></div>`;
@@ -439,7 +490,7 @@
     const tab = t.closest('#albumTabs button'); if (tab) { S.tab = tab.dataset.t; if (S.tab === 'cmp' && !S.multi) setMulti(true); else renderAlbum(); return; }
     const sr = t.closest('[data-star]'); if (sr) { toggleStar(+sr.dataset.star); e.stopPropagation(); return; }
     if (t.closest('[data-resetref]')) { resetRef(); return; }
-    const rm = t.closest('[data-rm]'); if (rm) { const id = +rm.dataset.rm; S.stars.delete(id); const i = S.album.findIndex(r => r.id === id); S.album = S.album.filter(r => r.id !== id); if (S.focus === id) S.focus = S.album.length ? S.album[Math.min(i, S.album.length - 1)].id : null; refreshAlbum(); e.stopPropagation(); return; }
+    const rm = t.closest('[data-rm]'); if (rm) { removePhoto(+rm.dataset.rm); e.stopPropagation(); return; }
     const op = t.closest('[data-open]'); if (op) { openInPhoto(getR(+op.dataset.open)); return; }
     if (t.closest('[data-go]')) { S.tab = 'cmp'; renderAlbum(); return; }
     if (t.closest('[data-clearsel]')) { S.sel = []; renderAlbum(); renderFilm(); return; }
@@ -474,7 +525,7 @@
   $('fileAlbum').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
   $('multiBtn').onclick = () => setMulti(!S.multi);
   $('resetRef').onclick = resetRef;
-  $('clearAlbum').onclick = () => { S.album = []; S.stars.clear(); $('resetRef').hidden = true; S.sel = []; S.info = null; S.focus = null; S.cur = null; renderAlbum(); renderFilm(); $('photoView').classList.add('empty'); $('fname').textContent = ''; };
+  $('clearAlbum').onclick = clearAllPhotos;
   $('sortSel').onchange = e => { S.sort = e.target.value; if (S.album.length) { sortAlbum(); renderAlbum(); renderFilm(); } };
   $('sens').oninput = e => { S.sens = +e.target.value; $('sensVal').textContent = S.sens.toFixed(1); if (S.album.length) { renderAlbum(); renderFilm(); } };
 
