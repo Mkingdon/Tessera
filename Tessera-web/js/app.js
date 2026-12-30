@@ -5,7 +5,7 @@
   const pct = (v, d) => (v * 100).toFixed(d || 0) + '%';
   const MAXC = 4, CMPC = ['rgb(110,168,254)', 'rgb(255,170,70)', 'rgb(120,210,150)', 'rgb(235,120,200)'], CMPS = ['circle', 'square', 'triangle', 'diamond'], LET = 'ABCD';
   const ZN = Analysis.ZONE_NAMES, tick = () => new Promise(r => setTimeout(r, 0));
-  const S = { mode: 'photo', cur: null, view: 'orig', scope: 'hist', histMode: 'rgb', colMode: 'off', spiral: 0, guides: {}, album: [], info: null, sens: 1, sort: 'name', sel: [], tab: 'grid', focus: null, multi: false, stars: new Set(), busy: false, dragId: null };
+  const S = { mode: 'photo', cur: null, view: 'orig', scope: 'hist', histMode: 'rgb', colMode: 'off', spiral: 0, guides: {}, album: [], info: null, off: new Set(), sens: 1, sort: 'name', sel: [], tab: 'grid', focus: null, multi: false, stars: new Set(), busy: false, dragId: null };
 
   function toast(msg) {
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800);
@@ -13,7 +13,7 @@
   async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copied ' + text); } catch (e) { toast(text); } }
 
   /* ---------- about ---------- */
-  const VERSION = '1.2';
+  const VERSION = '1.4';
   document.title = 'Tessera ' + VERSION; $('verTag').textContent = 'v' + VERSION; $('aboutVer').textContent = VERSION;
   const dlg = $('aboutDlg');
   $('aboutBtn').onclick = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); };
@@ -134,9 +134,9 @@
   }
 
   function renderPhoto() {
-    const R = S.cur; if (!R) return;
+    const R = S.cur; if (!R) return; closeDrift();
     const n = S.album.length, i = S.album.indexOf(R), st = stat(R), rn = S.info ? S.info.refN : 0, starred = S.stars.has(R.id);
-    $('fname').innerHTML = `${n > 1 ? (i + 1) + ' of ' + n + ' · ' : ''}${esc(R.name)}${n >= 5 || rn ? ` <span class="pill ${st}" title="Distance from ${rn ? 'your reference look (starred photos)' : 'this album’s typical look'}. See the Album tab.">${statLabel[st]} ${R.drift.toFixed(1)}</span>` : ''}`;
+    $('fname').innerHTML = `<span class="fn">${n > 1 ? (i + 1) + ' of ' + n + ' · ' : ''}${esc(R.name)}</span>${n >= 5 || rn ? `<span class="pill ${st}" role="button" tabindex="0" data-drift="${R.id}" title="What is drift?">${statLabel[st]} ${R.drift.toFixed(1)}</span>` : ''}`;
     $('rmCur').hidden = false; $('clearPhotos').hidden = false;
     const sb = $('starBtn'); sb.hidden = false; sb.setAttribute('aria-pressed', starred); sb.textContent = (starred ? '★' : '☆') + ' Reference';
     renderView(); renderInsights(); renderScope(); renderTone(); renderColor(); renderSubject(); renderSharp(); renderExif();
@@ -362,15 +362,20 @@
     list = list.filter(f => !dup(f)); if (first) { S.focus = first.id; if (!S.multi) S.sel = [first.id]; toast(list.length ? 'Skipped photos already in the album' : first.name + ' is already in the album'); }
     const room = 40 - S.album.length; if (list.length > room) { toast('Album mode is tuned for about 30 photos, capped at 40'); list = list.slice(0, Math.max(0, room)); }
     if (!list.length) { if (first) { refreshAlbum(); if (S.mode === 'photo') showFocus(); } return; }
-    let firstNew = true;
+    let firstNew = true, done = 0;
+    const lb = $('loadbar'), lbText = $('loadText'), lbFill = $('loadFill');
+    const loadUI = () => { lb.hidden = false; lbText.textContent = `Loading photos: ${done} of ${list.length}`; lbFill.style.width = (done / list.length * 100) + '%'; };
+    loadUI();
     for (let i = 0; i < list.length; i++) {
       const msg = `Analysing ${i + 1} of ${list.length}…`; setStatus(msg); if (S.mode === 'photo' && firstNew) { $('busyText').textContent = msg + ' ' + list[i].name; $('busy').classList.add('on'); } await tick();
       try {
         const R = await Core.analyzeFile(list[i]); S.album.push(R);
         if (firstNew) { firstNew = false; S.focus = R.id; $('busy').classList.remove('on'); refreshAlbum(); if (S.mode === 'photo') await showFocus(); R.px = R === S.cur ? R.px : null; }
-        else R.px = null;
+        else { R.px = null; if ((i + 1) % 5 === 0) refreshAlbum(); }
       } catch (e) { toast(e.message); }
+      done++; loadUI();
     }
+    lb.hidden = true;
     $('busy').classList.remove('on'); setStatus(''); refreshAlbum(); if (S.mode === 'photo') renderPhoto();
   }
   function sortAlbum() {
@@ -379,16 +384,20 @@
   }
   function refreshAlbum() {
     S.stars.forEach(id => { if (!getR(id)) S.stars.delete(id); });
-    S.info = Core.albumAnalyse(S.album, [...S.stars]); sortAlbum(); S.sel = S.sel.filter(id => getR(id));
+    S.info = Core.albumAnalyse(S.album, [...S.stars], S.off); sortAlbum(); S.sel = S.sel.filter(id => getR(id));
     if (!getR(S.focus)) S.focus = S.album.length ? S.album[0].id : null;
     if (!S.multi) S.sel = S.focus ? [S.focus] : [];
     $('resetRef').hidden = !S.stars.size;
     renderAlbum(); renderFilm();
     if (S.mode === 'photo' && S.cur && S.cur === getR(S.focus)) renderPhoto();
   }
-  const stat = r => Core.statusOf(r, S.sens), statLabel = { ok: 'OK', check: 'Check', off: 'Off' };
+  const stat = r => Core.statusOf(r, S.sens), statLabel = { ok: 'Match', check: 'Near', off: 'Far' };
 
+  const mixedNote = info => info.mixed ? `<p class="note warnnote" style="margin:0">${esc(info.mixed.label)} splits into two groups (${info.mixed.a} and ${info.mixed.b} photos). Drift is measured from the middle, so neither group may stand out.</p>` : '';
+  const groupChips = () => `<div class="grpchips" role="group" aria-label="Measures in drift"><span class="muted">Measures</span>${Core.GROUPS.map(G => `<button class="chip" data-grp="${G.k}" aria-pressed="${!S.off.has(G.k)}">${G.label}</button>`).join('')}${S.off.size ? '<button class="chip" data-grpreset>Reset</button>' : ''}</div>`;
+  function regroup() { closeDrift(); Core.applyDrift(S.album, S.info, S.off); renderAlbum(); renderFilm(); if (S.mode === 'photo' && S.cur) renderPhoto(); }
   function renderAlbum() {
+    closeDrift();
     if (!S.album.length) { albumBody.innerHTML = `<div class="empty">No photos yet. Use Add photos, or drop up to about 30 JPEGs anywhere on this page.</div>`; return; }
     const n = S.album.length, counts = { ok: 0, check: 0, off: 0 }; S.album.forEach(r => counts[stat(r)]++);
     const info = S.info, M = info.med, fmt = (k, d) => M[k] === null || M[k] === undefined ? 'n/a' : M[k].toFixed(d === undefined ? 1 : d);
@@ -396,8 +405,8 @@
     let html = `<section class="card sum"><div style="display:flex;flex-direction:column;gap:8px"><h2>${rn ? 'Reference palette <span class="tag">★ ' + rn + ' starred</span>' : 'Album palette'}</h2>
       <div class="strip" style="height:30px">${info.palette.map(p => `<i style="width:${p.share * 100}%;background:${p.hex}" title="${p.hex} ${pct(p.share)}"></i>`).join('')}</div>
       <p class="note">${rn ? `Average of your ${rn} starred photo${rn > 1 ? 's' : ''}. Photos are measured against this look.` : `Average of all photos.${info.small ? ' Fewer than 5 photos: the typical look is unreliable.' : ''}`}</p>${rn ? '<div class="refnote"><button class="btn" data-resetref>Reset reference</button></div>' : ''}</div>
-      <div style="display:flex;flex-direction:column;gap:8px"><h2>${n} photo${n > 1 ? 's' : ''}: <span style="color:var(--ok)">${counts.ok} OK</span> · <span style="color:var(--warn)">${counts.check} check</span> · <span style="color:var(--bad)">${counts.off} off</span></h2>
-      <p class="note" style="margin:0">${rn ? 'Reference look (median of starred photos)' : 'Album median'}</p><dl class="stats" style="grid-template-columns:repeat(4,1fr)"><div><dt>Brightness</dt><dd>${fmt('bright')}</dd></div><div><dt>Contrast</dt><dd>${fmt('contrast')}</dd></div><div><dt>Chroma</dt><dd>${fmt('chroma')}</dd></div><div><dt>Warmth</dt><dd>${fmt('warmth', 0)}</dd></div></dl></div></section>
+      <div style="display:flex;flex-direction:column;gap:8px"><h2>${n} photo${n > 1 ? 's' : ''}: <span style="color:var(--ok)">${counts.ok} match</span> · <span style="color:var(--warn)">${counts.check} near</span> · <span style="color:var(--bad)">${counts.off} far</span></h2>
+      <p class="note" style="margin:0">${rn ? 'Drift is the distance from the reference look (median of starred photos).' : 'Drift is the distance from the album median.'}</p>${mixedNote(info)}<dl class="stats" style="grid-template-columns:repeat(4,1fr)"><div><dt>Brightness</dt><dd>${fmt('bright')}</dd></div><div><dt>Contrast</dt><dd>${fmt('contrast')}</dd></div><div><dt>Chroma</dt><dd>${fmt('chroma')}</dd></div><div><dt>Warmth</dt><dd>${fmt('warmth', 0)}</dd></div></dl>${groupChips()}</div></section>
       <div class="seg" id="albumTabs" style="align-self:flex-start" role="group" aria-label="Album view"><button data-t="grid" aria-pressed="${S.tab === 'grid'}">Overview</button><button data-t="seq" aria-pressed="${S.tab === 'seq'}">Sequence</button><button data-t="cmp" aria-pressed="${S.tab === 'cmp'}">Compare${S.multi && S.sel.length > 1 ? ' (' + S.sel.length + ')' : ''}</button></div>`;
     html += S.tab === 'grid' ? gridHTML() : S.tab === 'seq' ? seqHTML() : cmpHTML();
     if (S.tab !== 'cmp') html += detailHTML();
@@ -411,15 +420,15 @@
     return `<div class="cardp ${ab >= 0 ? 'sel' : ''}" data-id="${r.id}" draggable="true" tabindex="0" role="button" aria-label="${esc(r.name)}, ${statLabel[st]}">
       <span class="idx">${i + 1}</span>${S.multi && ab >= 0 ? `<span class="ab">${LET[ab]}</span>` : ''}<button class="rm" data-rm="${r.id}" title="Remove from album" aria-label="Remove ${esc(r.name)}">×</button>
       <div class="im"><img src="${r.thumb}" alt="" draggable="false"></div>${stripHTML(r.palette)}<canvas data-spark="${r.id}"></canvas>
-      <div class="row"><span class="lft"><button class="star ${starred ? 'on' : ''}" data-star="${r.id}" aria-pressed="${starred}" title="${starred ? 'Remove from the reference look' : 'Star as a reference photo'}" aria-label="${starred ? 'Unstar' : 'Star'} ${esc(r.name)}">${starred ? '★' : '☆'}</button><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span></span><span class="pill ${st}" title="Drift ${drift} from the ${S.info.refN ? 'reference look' : 'album median'}">${statLabel[st]} ${drift}</span></div></div>`;
+      <div class="row"><span class="lft"><button class="star ${starred ? 'on' : ''}" data-star="${r.id}" aria-pressed="${starred}" title="${starred ? 'Remove from the reference look' : 'Star as a reference photo'}" aria-label="${starred ? 'Unstar' : 'Star'} ${esc(r.name)}">${starred ? '★' : '☆'}</button><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span></span><span class="pill ${st}" role="button" tabindex="0" data-drift="${r.id}" title="What is drift?">${statLabel[st]} ${drift}</span></div></div>`;
   }
   const gridHTML = () => `<div class="grid" id="grid">${S.album.map(cardHTML).join('')}</div>`;
 
   function detailHTML() {
-    if (!S.sel.length) return `<section class="card"><p class="note">Click a photo to see why it was flagged. Turn on Compare mode to pick 2 to 4 photos side by side.</p></section>`;
+    if (!S.sel.length) return `<section class="card"><p class="note">Click a photo to see how it differs from the album. Turn on Compare mode to pick 2 to 4 photos side by side.</p></section>`;
     const r = getR(S.sel.includes(S.focus) ? S.focus : S.sel[S.sel.length - 1]), st = stat(r), vs = S.info.refN ? 'reference' : 'album', starred = S.stars.has(r.id);
     const reasons = r.reasons.length ? r.reasons.map(x => `<li>${esc(x.text)} <span class="mono muted">(${Core.fmtDelta(x.delta)} vs ${vs}, ${x.z > 0 ? '+' : '−'}${Math.abs(x.z).toFixed(1)} SD)</span></li>`).join('') : `<li>Close to the ${vs} on every measure.</li>`;
-    return `<section class="card"><div class="card-head"><h2>${S.multi ? LET[S.sel.indexOf(r.id)] + ': ' : ''}${esc(r.name)} <span class="pill ${st}">${statLabel[st]} · drift ${r.drift.toFixed(2)}</span></h2>
+    return `<section class="card"><div class="card-head"><h2>${S.multi ? LET[S.sel.indexOf(r.id)] + ': ' : ''}${esc(r.name)} <span class="pill ${st}" role="button" tabindex="0" data-drift="${r.id}" title="What is drift?">${statLabel[st]} · drift ${r.drift.toFixed(2)}</span></h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-star="${r.id}" aria-pressed="${starred}">${starred ? '★ Reference photo' : '☆ Star as reference'}</button><button class="btn" data-open="${r.id}">Open in photo view</button>${S.multi && S.sel.length > 1 ? `<button class="btn primary" data-go="cmp">Compare ${S.sel.length}</button>` : ''}${S.multi ? '<button class="btn" data-clearsel>Clear selection</button>' : ''}</div></div>
       <ul class="insights">${reasons}</ul>${stripHTML(r.palette)}</section>`;
   }
@@ -434,7 +443,7 @@
     let g = '';
     if (thresholds) {
       g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(thresholds[0])}" y2="${Y(thresholds[0])}" stroke="var(--warn)" stroke-dasharray="4 3" opacity=".7"/><line x1="${ml}" x2="${W - mr}" y1="${Y(thresholds[1])}" y2="${Y(thresholds[1])}" stroke="var(--bad)" stroke-dasharray="4 3" opacity=".7"/>`;
-      g += `<text x="${W - mr}" y="${Y(thresholds[0]) - 3}" text-anchor="end" font-size="9" fill="var(--warn)">check</text><text x="${W - mr}" y="${Y(thresholds[1]) - 3}" text-anchor="end" font-size="9" fill="var(--bad)">off</text>`;
+      g += `<text x="${W - mr}" y="${Y(thresholds[0]) - 3}" text-anchor="end" font-size="9" fill="var(--warn)">near</text><text x="${W - mr}" y="${Y(thresholds[1]) - 3}" text-anchor="end" font-size="9" fill="var(--bad)">far</text>`;
     } else {
       g += `<rect x="${ml}" y="${Y(med + sig)}" width="${W - ml - mr}" height="${Math.max(1, Y(med - sig) - Y(med + sig))}" fill="rgba(110,168,254,.13)"/><line x1="${ml}" x2="${W - mr}" y1="${Y(med)}" y2="${Y(med)}" stroke="var(--accent)" stroke-dasharray="4 3" opacity=".8"/>`;
     }
@@ -446,9 +455,9 @@
   }
   function seqHTML() {
     const I = S.info, charts = [['Brightness', 'median L', 'bright', 1], ['Contrast', 'P95 – P5 of L', 'contrast', 1], ['Colourfulness', 'mean chroma ×100', 'chroma', 1], ['Warmth', 'warm − cool share, %', 'warmth', 0], ['Shadow tint b', 'blue ← → yellow', 'shB', 1], ['Highlight tint b', 'blue ← → yellow', 'hiB', 1], ['Palette fit', 'ΔE to album palette', 'palFit', 1]];
-    let h = `<p class="note">Running order left to right. Shaded band: the ${S.info.refN ? 'reference look' : 'album median'} ± one robust spread. Red and amber points are flagged photos.</p><div class="seqgrid">`;
+    let h = `<p class="note">Running order left to right. Shaded band: the ${S.info.refN ? 'reference look' : 'album median'} ± one robust spread. Amber points are Near and red points are Far.</p><div class="seqgrid">`;
     h += seqChart('Drift', 'combined distance', S.album.map(r => r.drift), 0, 1, [Core.T_CHECK / S.sens, Core.T_OFF / S.sens], 2);
-    for (const [t, s, k, dp] of charts) h += seqChart(t, s, S.album.map(r => r.m[k]), I.med[k], I.sigma[k], null, dp);
+    for (const [t, s, k, dp] of charts) if (!S.off.has(Core.METRICS.find(M => M.k === k).g)) h += seqChart(t, s, S.album.map(r => r.m[k]), I.med[k], I.sigma[k], null, dp);
     h += '</div>';
     const n = S.album.length;
     h += `<section class="card"><h2>Palette ribbon</h2><div class="thumbs">${S.album.map(r => `<div><img src="${r.thumb}" alt=""></div>`).join('')}</div><div class="ribbon" id="ribbon">${S.album.map(r => { const tot = r.palette.reduce((a, p) => a + p.share, 0) || 1; return `<button data-id="${r.id}" class="${S.sel.includes(r.id) ? 'sel' : ''}" title="${esc(r.name)}">${r.palette.map(p => `<i style="height:${p.share / tot * 100}%;background:${p.hex}"></i>`).join('')}</button>`; }).join('')}</div>
@@ -484,11 +493,38 @@
       <section class="card"><h2>Measures</h2><div style="overflow-x:auto"><table class="t"><thead><tr><th>Measure</th>${L.map((_, i) => `<th class="c" style="color:${CMPC[i]}">${LET[i]}</th>`).join('')}<th>${n === 2 ? 'B − A' : 'Range'}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Amber: difference larger than the album’s typical spread for that measure.</p></section>`;
   }
 
+  /* drift popover: a brief explanation anchored to a drift pill. Any outside tap, scroll, key or resize closes it at once. */
+  let driftPop = null, driftAt = 0;
+  function closeDrift() { if (driftPop) { driftPop.remove(); driftPop = null; } }
+  function openDrift(el) {
+    const had = driftPop && driftPop.dataset.for === el.dataset.drift; closeDrift(); if (had) return;
+    const r = getR(+el.dataset.drift); if (!r || !S.info) return;
+    const st = stat(r), rn = S.info.refN, s = S.sens, a = (Core.T_CHECK / s).toFixed(1), b = (Core.T_OFF / s).toFixed(1);
+    const why = r.reasons.slice(0, 2).map(x => x.text).join(', ');
+    const d = document.createElement('div'); d.className = 'driftpop'; d.dataset.for = el.dataset.drift; d.setAttribute('role', 'dialog');
+    d.innerHTML = `<b>Drift ${r.drift.toFixed(1)} · ${statLabel[st]}</b><p>Distance from ${rn ? 'your reference look' : 'the album’s typical look'}, across the measures that are switched on.</p><p>${why ? 'Mostly: ' + esc(why) + '.' : 'Close on every measure.'}</p><p class="muted">Match under ${a}. Near under ${b}. Far from ${b}.${st === 'off' ? ' Far is not a fault, it may be intended.' : ''}</p>`;
+    document.body.appendChild(d); driftPop = d; driftAt = performance.now();
+    const q = el.getBoundingClientRect(), w = d.offsetWidth, h = d.offsetHeight, vw = innerWidth, vh = innerHeight;
+    let x = Math.min(Math.max(8, q.left + q.width / 2 - w / 2), vw - w - 8), y = q.bottom + 8; if (y + h > vh - 8) y = Math.max(8, q.top - h - 8);
+    d.style.left = x + 'px'; d.style.top = y + 'px';
+  }
+  document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('[data-drift]'); if (p) { e.stopPropagation(); e.preventDefault(); openDrift(p); } }, true);
+  document.addEventListener('keydown', e => {
+    const p = e.target.closest && e.target.closest('[data-drift]');
+    if (p && (e.key === 'Enter' || e.key === ' ')) { e.stopPropagation(); e.preventDefault(); openDrift(p); return; }
+    if (driftPop) closeDrift();
+  }, true);
+  document.addEventListener('pointerdown', e => { if (driftPop && !e.target.closest('.driftpop') && !e.target.closest('[data-drift]')) closeDrift(); }, true);
+  document.addEventListener('scroll', () => { if (driftPop && performance.now() - driftAt > 150) closeDrift(); }, true);
+  window.addEventListener('wheel', closeDrift, { passive: true }); window.addEventListener('touchmove', closeDrift, { passive: true }); window.addEventListener('resize', closeDrift);
+
   /* album events (delegated) */
   albumBody.addEventListener('click', e => {
     const t = e.target;
     const tab = t.closest('#albumTabs button'); if (tab) { S.tab = tab.dataset.t; if (S.tab === 'cmp' && !S.multi) setMulti(true); else renderAlbum(); return; }
     const sr = t.closest('[data-star]'); if (sr) { toggleStar(+sr.dataset.star); e.stopPropagation(); return; }
+    const gp = t.closest('[data-grp]'); if (gp) { const k = gp.dataset.grp; if (S.off.has(k)) S.off.delete(k); else if (S.off.size < Core.GROUPS.length - 1) S.off.add(k); else toast('At least one group stays on'); regroup(); return; }
+    if (t.closest('[data-grpreset]')) { S.off.clear(); regroup(); return; }
     if (t.closest('[data-resetref]')) { resetRef(); return; }
     const rm = t.closest('[data-rm]'); if (rm) { removePhoto(+rm.dataset.rm); e.stopPropagation(); return; }
     const op = t.closest('[data-open]'); if (op) { openInPhoto(getR(+op.dataset.open)); return; }

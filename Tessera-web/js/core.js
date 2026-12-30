@@ -45,20 +45,21 @@
   }
 
   const METRICS = [
-    { k: 'bright', w: 0.6, label: 'Brightness', sub: 'median L', floor: 2.0, up: 'brighter', down: 'darker' },
-    { k: 'contrast', label: 'Contrast', sub: 'P95 – P5 of L', floor: 3.0, up: 'more contrast', down: 'flatter' },
-    { k: 'black', label: 'Black point', sub: 'P1 of L', floor: 2.0, up: 'lifted blacks', down: 'deeper blacks' },
-    { k: 'white', label: 'White point', sub: 'P99 of L', floor: 2.5, up: 'brighter whites', down: 'dimmer whites' },
-    { k: 'chroma', w: 0.7, label: 'Colourfulness', sub: 'mean chroma ×100', floor: 1.2, up: 'more colourful', down: 'more muted' },
-    { k: 'warmth', w: 0.6, label: 'Warmth', sub: 'warm − cool hue share, %', floor: 10, up: 'warmer', down: 'cooler' },
-    { k: 'shA', label: 'Shadow tint a', sub: 'green ← → red', floor: 0.7, up: 'shadows redder', down: 'shadows greener' },
-    { k: 'shB', label: 'Shadow tint b', sub: 'blue ← → yellow', floor: 0.7, up: 'shadows yellower', down: 'shadows bluer' },
-    { k: 'hiA', label: 'Highlight tint a', sub: 'green ← → red', floor: 0.7, up: 'highlights redder', down: 'highlights greener' },
-    { k: 'hiB', label: 'Highlight tint b', sub: 'blue ← → yellow', floor: 0.7, up: 'highlights yellower', down: 'highlights bluer' },
-    { k: 'palFit', label: 'Palette fit', sub: 'mean ΔE to album palette', floor: 1.5, up: 'palette strays from the album', down: 'closer to album palette', w: 1.5 },
-    { k: 'subjL', w: 0.5, label: 'Subject brightness', sub: 'subject mean L', floor: 3.0, up: 'brighter subject', down: 'darker subject' },
-    { k: 'subjC', w: 0.5, label: 'Subject colour', sub: 'subject chroma ×100', floor: 1.5, up: 'more colourful subject', down: 'more muted subject' },
+    { k: 'bright', g: 'tone', w: 0.6, label: 'Brightness', sub: 'median L', floor: 2.0, up: 'brighter', down: 'darker' },
+    { k: 'contrast', g: 'tone', label: 'Contrast', sub: 'P95 – P5 of L', floor: 3.0, up: 'more contrast', down: 'flatter' },
+    { k: 'black', g: 'tone', label: 'Black point', sub: 'P1 of L', floor: 2.0, up: 'lifted blacks', down: 'deeper blacks' },
+    { k: 'white', g: 'tone', label: 'White point', sub: 'P99 of L', floor: 2.5, up: 'brighter whites', down: 'dimmer whites' },
+    { k: 'chroma', g: 'colour', w: 0.7, label: 'Colourfulness', sub: 'mean chroma ×100', floor: 1.2, up: 'more colourful', down: 'more muted' },
+    { k: 'warmth', g: 'colour', w: 0.6, label: 'Warmth', sub: 'warm − cool hue share, %', floor: 10, up: 'warmer', down: 'cooler' },
+    { k: 'shA', g: 'tint', label: 'Shadow tint a', sub: 'green ← → red', floor: 0.7, up: 'shadows redder', down: 'shadows greener' },
+    { k: 'shB', g: 'tint', label: 'Shadow tint b', sub: 'blue ← → yellow', floor: 0.7, up: 'shadows yellower', down: 'shadows bluer' },
+    { k: 'hiA', g: 'tint', label: 'Highlight tint a', sub: 'green ← → red', floor: 0.7, up: 'highlights redder', down: 'highlights greener' },
+    { k: 'hiB', g: 'tint', label: 'Highlight tint b', sub: 'blue ← → yellow', floor: 0.7, up: 'highlights yellower', down: 'highlights bluer' },
+    { k: 'palFit', g: 'palette', label: 'Palette fit', sub: 'mean ΔE to album palette', floor: 1.5, up: 'palette strays from the album', down: 'closer to album palette', w: 1.5 },
+    { k: 'subjL', g: 'subject', w: 0.5, label: 'Subject brightness', sub: 'subject mean L', floor: 3.0, up: 'brighter subject', down: 'darker subject' },
+    { k: 'subjC', g: 'subject', w: 0.5, label: 'Subject colour', sub: 'subject chroma ×100', floor: 1.5, up: 'more colourful subject', down: 'more muted subject' },
   ];
+  const GROUPS = [{ k: 'tone', label: 'Tone' }, { k: 'colour', label: 'Colour' }, { k: 'tint', label: 'Tint' }, { k: 'palette', label: 'Palette' }, { k: 'subject', label: 'Subject' }];
   function metricsOf(R) {
     const c = R.color, t = c.tints, s = R.subject;
     return {
@@ -70,7 +71,7 @@
 
   const T_CHECK = 1.6, T_OFF = 2.4;
   /* refIds: starred photos. When present they define the target look (palette and medians); spread still comes from the whole album. */
-  function albumAnalyse(list, refIds) {
+  function albumAnalyse(list, refIds, off) {
     const refs = refIds && refIds.length ? list.filter(r => refIds.includes(r.id)) : [], base = refs.length ? refs : list;
     const out = { n: list.length, med: {}, sigma: {}, palette: [], refN: refs.length };
     if (!list.length) return out;
@@ -95,24 +96,52 @@
       out.med[M.k] = Analysis.median(rv); out.sigma[M.k] = Math.max(1.4826 * mad, M.floor);
     }
     list.forEach(r => {
-      let sw = 0, sz = 0; r.z = {}; r.delta = {};
+      r.z = {}; r.delta = {};
       for (const M of METRICS) {
         const v = r.m[M.k]; if (v === null || v === undefined || out.med[M.k] === null) { r.z[M.k] = null; continue; }
         const z = (v - out.med[M.k]) / out.sigma[M.k]; r.z[M.k] = Math.max(-6, Math.min(6, z)); r.delta[M.k] = v - out.med[M.k];
+      }
+    });
+    out.small = list.length < 5;
+    applyDrift(list, out, off);
+    return out;
+  }
+  /* Drift and reasons from the stored z-scores. off: a Set of group keys to leave out. Cheap, so the group switches can call it alone. */
+  function applyDrift(list, info, off) {
+    const skip = off && off.size ? off : null;
+    list.forEach(r => {
+      let sw = 0, sz = 0;
+      for (const M of METRICS) {
+        if (skip && skip.has(M.g) || r.z[M.k] === null || r.z[M.k] === undefined) continue;
         const w = M.w === undefined ? 1 : M.w; sw += w; sz += w * r.z[M.k] ** 2;
       }
       r.drift = sw ? Math.sqrt(sz / sw) : 0;
-      r.reasons = METRICS.filter(M => r.z[M.k] !== null && Math.abs(r.z[M.k]) >= 1.2 && !(M.k === 'palFit' && r.z[M.k] < 0))
+      r.reasons = METRICS.filter(M => !(skip && skip.has(M.g)) && r.z[M.k] !== null && r.z[M.k] !== undefined && Math.abs(r.z[M.k]) >= 1.2 && !(M.k === 'palFit' && r.z[M.k] < 0))
         .sort((a, b) => Math.abs(r.z[b.k]) - Math.abs(r.z[a.k])).slice(0, 3)
         .map(M => ({ k: M.k, z: r.z[M.k], delta: r.delta[M.k], text: (r.z[M.k] > 0 ? M.up : M.down) }));
     });
-    out.small = list.length < 5;
-    return out;
+    info.mixed = info.refN ? null : mixedOf(list, skip);
+    return info;
+  }
+  /* Looks for an album that falls into two clear groups on brightness, colourfulness or warmth (day and night, colour and mono). */
+  function mixedOf(list, skip) {
+    const n = list.length; if (n < 6) return null;
+    const minK = Math.max(3, Math.ceil(n * 0.2)), sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); };
+    let best = null;
+    for (const k of ['bright', 'chroma', 'warmth']) {
+      const M = METRICS.find(m => m.k === k); if (skip && skip.has(M.g)) continue;
+      const v = list.map(r => r.m[k]).filter(x => x !== null && x !== undefined).sort((a, b) => a - b); if (v.length < 6) continue;
+      let cut = -1, gap = 0; for (let i = minK; i <= v.length - minK; i++) { if (v[i] - v[i - 1] > gap) { gap = v[i] - v[i - 1]; cut = i; } }
+      if (cut < 0) continue;
+      const A = v.slice(0, cut), B = v.slice(cut), w = Math.max(sd(A), sd(B), M.floor), sep = gap / w;
+      if (sep >= 3 && (!best || sep > best.sep)) best = { k, label: M.label, a: B.length, b: A.length, sep };
+    }
+    return best;
   }
   function statusOf(r, sens) {
     const s = sens || 1; if (r.drift >= T_OFF / s) return 'off'; if (r.drift >= T_CHECK / s) return 'check'; return 'ok';
   }
   const fmtDelta = (v, d) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d === undefined ? 1 : d);
 
-  g.Core = { analyzeFile, ensurePixels, METRICS, albumAnalyse, statusOf, fmtDelta, T_CHECK, T_OFF };
+  g.Core = { analyzeFile, ensurePixels, METRICS, GROUPS, applyDrift, albumAnalyse, statusOf, fmtDelta, T_CHECK, T_OFF };
 })(window);

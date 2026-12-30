@@ -41,10 +41,15 @@ h2 { font-size: 13px; letter-spacing: .02em; color: var(--text); }
 .modes button { border: 0; background: transparent; padding: 5px 16px; border-radius: 999px; color: var(--muted); }
 .modes button[aria-selected="true"] { background: var(--text); color: #111; font-weight: 600; }
 .aboutbtn { margin-left: auto; }
+.loadbar { flex: 0 0 100%; display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--text); margin-top: -2px; }
+.loadbar[hidden] { display: none; }
+.loadbar #loadText { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lb-track { flex: 1; height: 6px; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
+.lb-track i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
 
 /* generic controls */
 .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 6px; color: var(--text); white-space: nowrap; }
-.btn:hover { border-color: var(--muted); }
+@media (hover:hover){.btn:hover{ border-color: var(--muted); }}
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
 .seg button { border: 0; border-right: 1px solid var(--line-2); background: var(--panel); padding: 5px 10px; color: var(--muted); font-size: 12.5px; }
@@ -58,7 +63,9 @@ h2 { font-size: 13px; letter-spacing: .02em; color: var(--text); }
 .stage { position: sticky; top: 62px; display: flex; flex-direction: column; gap: 10px; min-width: 0; height: calc(100vh - 78px); min-height: 480px; }
 .dropbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: var(--r); background: var(--panel); }
 .dropbar.over, .drop-over { border-color: var(--accent); background: #17202e; }
-.fname { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--muted); max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fname { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--muted); max-width: 60%; display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.fname .fn { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fname .pill { flex: 0 0 auto; }
 .tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); font-weight: 400; font-size: 11px; }
 .viewctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .guides { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -121,7 +128,7 @@ canvas.scope { width: 100%; height: auto; border-radius: 6px; display: block; }
 .sum { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .cardp { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; display: flex; flex-direction: column; gap: 6px; text-align: left; color: inherit; }
-.cardp:hover { border-color: var(--line-2); }
+@media (hover:hover){.cardp:hover{ border-color: var(--line-2); }}
 .cardp.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .cardp.drag { opacity: .45; }
 .cardp .im { height: 128px; background: #0b0b0b; border-radius: 5px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -131,7 +138,7 @@ canvas.scope { width: 100%; height: auto; border-radius: 6px; display: block; }
 .cardp .idx { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.65); border-radius: 4px; padding: 0 5px; font-family: var(--mono); font-size: 11px; }
 .cardp .ab { position: absolute; top: 12px; right: 12px; background: var(--accent); color: var(--accent-ink); border-radius: 4px; padding: 0 6px; font-weight: 700; font-size: 11px; }
 .cardp .rm { position: absolute; top: 40px; right: 12px; background: rgba(0,0,0,.65); border: 0; border-radius: 4px; width: 20px; height: 20px; line-height: 18px; padding: 0; color: var(--muted); display: none; }
-.cardp:hover .rm { display: block; }
+@media (hover:hover){.cardp:hover .rm{ display: block; }}
 .cardp canvas { width: 100%; height: 22px; display: block; }
 .seqgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
 .seqc { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px 4px; }
@@ -179,7 +186,7 @@ td.hit { color: var(--warn); font-weight: 600; }
 .film { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; }
 .film[hidden] { display: none; }
 .film button { position: relative; flex: 0 0 auto; width: 76px; height: 56px; padding: 0; border: 2px solid var(--line); border-radius: 6px; background: #0b0b0b; overflow: hidden; }
-.film button:hover { border-color: var(--line-2); }
+@media (hover:hover){.film button:hover{ border-color: var(--line-2); }}
 .film button[aria-current="true"] { border-color: var(--accent); }
 .film img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .film .sd { position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border-radius: 50%; border: 1px solid rgba(0,0,0,.6); background: var(--ok); }
@@ -194,8 +201,8 @@ td.hit { color: var(--warn); font-weight: 600; }
 .film .fs { position: absolute; left: 4px; top: 2px; color: #ffd36b; font-size: 13px; text-shadow: 0 1px 2px #000; line-height: 1; }
 .cardp .lft { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .cardp .star { flex: none; width: 22px; height: 22px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; padding: 0; }
-.cardp .star:hover { background: var(--panel-2); }
-.cardp .star:hover { color: #ffd36b; } .cardp .star.on { color: #ffd36b; }
+@media (hover:hover){.cardp .star:hover{ background: var(--panel-2); }}
+@media (hover:hover){.cardp .star:hover{ color: #ffd36b; }} .cardp .star.on { color: #ffd36b; }
 .cmp.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cmp.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .cmp.n3 .cimg, .cmp.n4 .cimg { height: min(34vh, 300px); }
 .refnote { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -243,33 +250,43 @@ dialog::backdrop { background: rgba(0,0,0,.62); }
 .about .abh { margin: 6px 0 0; }
 .howto { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.45; }
 .film .frm { position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; line-height: 16px; text-align: center; font-size: 13px; border-radius: 4px; background: rgba(0,0,0,.72); color: #ddd; display: none; cursor: pointer; }
-.film button:hover .frm, .film button[aria-current="true"] .frm { display: block; }
-.film .frm:hover { background: #7a1f1f; color: #fff; }
+.film button[aria-current="true"] .frm{ display: block; }
+@media (hover:hover){.film button:hover .frm{ display: block; }}
+@media (hover:hover){.film .frm:hover{ background: #7a1f1f; color: #fff; }}
 @media (hover: none) { .film .frm { display: block; } }
 .probe-ring.pinned { border-style: solid; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000, 0 0 0 3px rgba(255,211,107,.9); }
+
+/* drift pills open a popover; group switches; mixed-album note */
+.pill[data-drift] { cursor: pointer; }
+.driftpop { position: fixed; z-index: 60; width: 270px; max-width: calc(100vw - 16px); background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,.5); font-size: 12.5px; line-height: 1.45; color: var(--text); }
+.driftpop b { display: block; font-size: 13px; margin-bottom: 4px; }
+.driftpop p { margin: 0 0 4px; }
+.driftpop p:last-child { margin: 0; }
+.grpchips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.warnnote { color: var(--warn); }
+.howto.sub { margin-top: 4px; gap: 3px; font-size: 13px; }
 
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand">Tessera <span class="ver" id="verTag">v1.2</span></div>
+  <div class="brand">Tessera <span class="ver" id="verTag">v1.4</span></div>
   <nav class="modes" role="tablist" aria-label="Mode">
     <button id="tab-photo" role="tab" aria-selected="true">Photo</button>
     <button id="tab-album" role="tab" aria-selected="false">Album</button>
   </nav>
   <button class="btn aboutbtn" id="aboutBtn" aria-haspopup="dialog" title="About Tessera">About</button>
+  <div class="loadbar" id="loadbar" role="status" aria-live="polite" hidden><span id="loadText"></span><div class="lb-track"><i id="loadFill"></i></div></div>
 </header>
 
 <dialog id="aboutDlg" aria-labelledby="aboutTitle">
   <div class="about">
     <div class="about-head">
-      <div><h1 id="aboutTitle">Tessera</h1><p class="muted">Version <span id="aboutVer">1.2</span> · 29 December 2026</p></div>
+      <div><h1 id="aboutTitle">Tessera</h1><p class="muted">Version <span id="aboutVer">1.4</span> · 30 December 2026</p></div>
       <button class="btn" id="aboutClose" aria-label="Close about">Close</button>
     </div>
     <p>Photo analyser for tone, colour, subject and sharpness, with album consistency checks.</p>
-    <p>Concept, direction and testing: <strong>Mike Kingdon</strong><br><a href="https://www.takingthemike.com" target="_blank" rel="noopener">www.takingthemike.com</a><br>Instagram <a href="https://www.instagram.com/taking_the_mike" target="_blank" rel="noopener">@taking_the_mike</a><br>Design and engineering: <strong>Claude</strong> (Anthropic)</p>
-    <p class="" style="margin-top:10px"><em>For me, photography is all about storytelling. I hope this app helps you create and share some memorable stories. &mdash; Mike</em></p>
-    <p class="" style="margin-top:4px"><em>Built from a photographer&rsquo;s brief and a lot of testing. I hope it saves you some time. &mdash; Claude</em></p>
+    <p>Concept, direction and testing: <strong>Mike Kingdon</strong><br><a href="https://www.takingthemike.com" target="_blank" rel="noopener">www.takingthemike.com</a><br>Instagram <a href="https://www.instagram.com/taking_the_mike" target="_blank" rel="noopener">@taking_the_mike</a><br>Design and engineering: <strong>Claude</strong> (Anthropic)<br>Additional testing: <strong>Jackie Kobin</strong></p>
     <h2 class="abh">How it works</h2>
     <ul class="howto">
       <li><b>Private.</b> Everything runs in your browser. Photos are never uploaded and never leave your device.</li>
@@ -277,6 +294,8 @@ dialog::backdrop { background: rgba(0,0,0,.62); }
       <li><b>Colour</b> is measured in OKLab, a colour space built so that equal distances look like equal colour differences. The hue wheel shows how much colour sits at each hue. The tint plot shows the median colour of the shadows, mids and highlights.</li>
       <li><b>Scopes</b> use BT.709 chroma for the vectorscope and sRGB signal levels for the histogram and parade.</li>
       <li><b>Sharpness</b> is the RMS of a Laplacian filter per block. It depends on content, noise and export sharpening, so read the map and the ratios, not the absolute number.</li>
+      <li><b>Drift</b> is how far a photo sits from the album’s typical look (the median), so it compares photos with each other, not with a standard. Under 1.6 is Match, up to 2.4 is Near, above is Far. Far is not a fault, it may be intended. The Sensitivity slider moves those lines. Drift combines five groups of measures, and each can be switched off in the Album tab:
+        <ul class="howto sub"><li><b>Tone</b>: brightness, contrast, black point and white point.</li><li><b>Colour</b>: colourfulness and warmth.</li><li><b>Tint</b>: the colour cast of the shadows and highlights.</li><li><b>Palette</b>: how closely the photo’s colours follow the album palette.</li><li><b>Subject</b>: the brightness and colour of the detected subject.</li></ul></li>
       <li><b>Summary</b> notes come from general rules of thumb. They point out things worth a look. They are not verdicts.</li>
     </ul>
     <p class="note">Free software under the MIT licence. Built with ONNX Runtime Web (MIT) and U²-Netp (Apache 2.0).</p>
@@ -1175,20 +1194,21 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
   }
 
   const METRICS = [
-    { k: 'bright', w: 0.6, label: 'Brightness', sub: 'median L', floor: 2.0, up: 'brighter', down: 'darker' },
-    { k: 'contrast', label: 'Contrast', sub: 'P95 – P5 of L', floor: 3.0, up: 'more contrast', down: 'flatter' },
-    { k: 'black', label: 'Black point', sub: 'P1 of L', floor: 2.0, up: 'lifted blacks', down: 'deeper blacks' },
-    { k: 'white', label: 'White point', sub: 'P99 of L', floor: 2.5, up: 'brighter whites', down: 'dimmer whites' },
-    { k: 'chroma', w: 0.7, label: 'Colourfulness', sub: 'mean chroma ×100', floor: 1.2, up: 'more colourful', down: 'more muted' },
-    { k: 'warmth', w: 0.6, label: 'Warmth', sub: 'warm − cool hue share, %', floor: 10, up: 'warmer', down: 'cooler' },
-    { k: 'shA', label: 'Shadow tint a', sub: 'green ← → red', floor: 0.7, up: 'shadows redder', down: 'shadows greener' },
-    { k: 'shB', label: 'Shadow tint b', sub: 'blue ← → yellow', floor: 0.7, up: 'shadows yellower', down: 'shadows bluer' },
-    { k: 'hiA', label: 'Highlight tint a', sub: 'green ← → red', floor: 0.7, up: 'highlights redder', down: 'highlights greener' },
-    { k: 'hiB', label: 'Highlight tint b', sub: 'blue ← → yellow', floor: 0.7, up: 'highlights yellower', down: 'highlights bluer' },
-    { k: 'palFit', label: 'Palette fit', sub: 'mean ΔE to album palette', floor: 1.5, up: 'palette strays from the album', down: 'closer to album palette', w: 1.5 },
-    { k: 'subjL', w: 0.5, label: 'Subject brightness', sub: 'subject mean L', floor: 3.0, up: 'brighter subject', down: 'darker subject' },
-    { k: 'subjC', w: 0.5, label: 'Subject colour', sub: 'subject chroma ×100', floor: 1.5, up: 'more colourful subject', down: 'more muted subject' },
+    { k: 'bright', g: 'tone', w: 0.6, label: 'Brightness', sub: 'median L', floor: 2.0, up: 'brighter', down: 'darker' },
+    { k: 'contrast', g: 'tone', label: 'Contrast', sub: 'P95 – P5 of L', floor: 3.0, up: 'more contrast', down: 'flatter' },
+    { k: 'black', g: 'tone', label: 'Black point', sub: 'P1 of L', floor: 2.0, up: 'lifted blacks', down: 'deeper blacks' },
+    { k: 'white', g: 'tone', label: 'White point', sub: 'P99 of L', floor: 2.5, up: 'brighter whites', down: 'dimmer whites' },
+    { k: 'chroma', g: 'colour', w: 0.7, label: 'Colourfulness', sub: 'mean chroma ×100', floor: 1.2, up: 'more colourful', down: 'more muted' },
+    { k: 'warmth', g: 'colour', w: 0.6, label: 'Warmth', sub: 'warm − cool hue share, %', floor: 10, up: 'warmer', down: 'cooler' },
+    { k: 'shA', g: 'tint', label: 'Shadow tint a', sub: 'green ← → red', floor: 0.7, up: 'shadows redder', down: 'shadows greener' },
+    { k: 'shB', g: 'tint', label: 'Shadow tint b', sub: 'blue ← → yellow', floor: 0.7, up: 'shadows yellower', down: 'shadows bluer' },
+    { k: 'hiA', g: 'tint', label: 'Highlight tint a', sub: 'green ← → red', floor: 0.7, up: 'highlights redder', down: 'highlights greener' },
+    { k: 'hiB', g: 'tint', label: 'Highlight tint b', sub: 'blue ← → yellow', floor: 0.7, up: 'highlights yellower', down: 'highlights bluer' },
+    { k: 'palFit', g: 'palette', label: 'Palette fit', sub: 'mean ΔE to album palette', floor: 1.5, up: 'palette strays from the album', down: 'closer to album palette', w: 1.5 },
+    { k: 'subjL', g: 'subject', w: 0.5, label: 'Subject brightness', sub: 'subject mean L', floor: 3.0, up: 'brighter subject', down: 'darker subject' },
+    { k: 'subjC', g: 'subject', w: 0.5, label: 'Subject colour', sub: 'subject chroma ×100', floor: 1.5, up: 'more colourful subject', down: 'more muted subject' },
   ];
+  const GROUPS = [{ k: 'tone', label: 'Tone' }, { k: 'colour', label: 'Colour' }, { k: 'tint', label: 'Tint' }, { k: 'palette', label: 'Palette' }, { k: 'subject', label: 'Subject' }];
   function metricsOf(R) {
     const c = R.color, t = c.tints, s = R.subject;
     return {
@@ -1200,7 +1220,7 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
 
   const T_CHECK = 1.6, T_OFF = 2.4;
   /* refIds: starred photos. When present they define the target look (palette and medians); spread still comes from the whole album. */
-  function albumAnalyse(list, refIds) {
+  function albumAnalyse(list, refIds, off) {
     const refs = refIds && refIds.length ? list.filter(r => refIds.includes(r.id)) : [], base = refs.length ? refs : list;
     const out = { n: list.length, med: {}, sigma: {}, palette: [], refN: refs.length };
     if (!list.length) return out;
@@ -1225,26 +1245,54 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
       out.med[M.k] = Analysis.median(rv); out.sigma[M.k] = Math.max(1.4826 * mad, M.floor);
     }
     list.forEach(r => {
-      let sw = 0, sz = 0; r.z = {}; r.delta = {};
+      r.z = {}; r.delta = {};
       for (const M of METRICS) {
         const v = r.m[M.k]; if (v === null || v === undefined || out.med[M.k] === null) { r.z[M.k] = null; continue; }
         const z = (v - out.med[M.k]) / out.sigma[M.k]; r.z[M.k] = Math.max(-6, Math.min(6, z)); r.delta[M.k] = v - out.med[M.k];
+      }
+    });
+    out.small = list.length < 5;
+    applyDrift(list, out, off);
+    return out;
+  }
+  /* Drift and reasons from the stored z-scores. off: a Set of group keys to leave out. Cheap, so the group switches can call it alone. */
+  function applyDrift(list, info, off) {
+    const skip = off && off.size ? off : null;
+    list.forEach(r => {
+      let sw = 0, sz = 0;
+      for (const M of METRICS) {
+        if (skip && skip.has(M.g) || r.z[M.k] === null || r.z[M.k] === undefined) continue;
         const w = M.w === undefined ? 1 : M.w; sw += w; sz += w * r.z[M.k] ** 2;
       }
       r.drift = sw ? Math.sqrt(sz / sw) : 0;
-      r.reasons = METRICS.filter(M => r.z[M.k] !== null && Math.abs(r.z[M.k]) >= 1.2 && !(M.k === 'palFit' && r.z[M.k] < 0))
+      r.reasons = METRICS.filter(M => !(skip && skip.has(M.g)) && r.z[M.k] !== null && r.z[M.k] !== undefined && Math.abs(r.z[M.k]) >= 1.2 && !(M.k === 'palFit' && r.z[M.k] < 0))
         .sort((a, b) => Math.abs(r.z[b.k]) - Math.abs(r.z[a.k])).slice(0, 3)
         .map(M => ({ k: M.k, z: r.z[M.k], delta: r.delta[M.k], text: (r.z[M.k] > 0 ? M.up : M.down) }));
     });
-    out.small = list.length < 5;
-    return out;
+    info.mixed = info.refN ? null : mixedOf(list, skip);
+    return info;
+  }
+  /* Looks for an album that falls into two clear groups on brightness, colourfulness or warmth (day and night, colour and mono). */
+  function mixedOf(list, skip) {
+    const n = list.length; if (n < 6) return null;
+    const minK = Math.max(3, Math.ceil(n * 0.2)), sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); };
+    let best = null;
+    for (const k of ['bright', 'chroma', 'warmth']) {
+      const M = METRICS.find(m => m.k === k); if (skip && skip.has(M.g)) continue;
+      const v = list.map(r => r.m[k]).filter(x => x !== null && x !== undefined).sort((a, b) => a - b); if (v.length < 6) continue;
+      let cut = -1, gap = 0; for (let i = minK; i <= v.length - minK; i++) { if (v[i] - v[i - 1] > gap) { gap = v[i] - v[i - 1]; cut = i; } }
+      if (cut < 0) continue;
+      const A = v.slice(0, cut), B = v.slice(cut), w = Math.max(sd(A), sd(B), M.floor), sep = gap / w;
+      if (sep >= 3 && (!best || sep > best.sep)) best = { k, label: M.label, a: B.length, b: A.length, sep };
+    }
+    return best;
   }
   function statusOf(r, sens) {
     const s = sens || 1; if (r.drift >= T_OFF / s) return 'off'; if (r.drift >= T_CHECK / s) return 'check'; return 'ok';
   }
   const fmtDelta = (v, d) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d === undefined ? 1 : d);
 
-  g.Core = { analyzeFile, ensurePixels, METRICS, albumAnalyse, statusOf, fmtDelta, T_CHECK, T_OFF };
+  g.Core = { analyzeFile, ensurePixels, METRICS, GROUPS, applyDrift, albumAnalyse, statusOf, fmtDelta, T_CHECK, T_OFF };
 })(window);
 
 </script>
@@ -1256,7 +1304,7 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
   const pct = (v, d) => (v * 100).toFixed(d || 0) + '%';
   const MAXC = 4, CMPC = ['rgb(110,168,254)', 'rgb(255,170,70)', 'rgb(120,210,150)', 'rgb(235,120,200)'], CMPS = ['circle', 'square', 'triangle', 'diamond'], LET = 'ABCD';
   const ZN = Analysis.ZONE_NAMES, tick = () => new Promise(r => setTimeout(r, 0));
-  const S = { mode: 'photo', cur: null, view: 'orig', scope: 'hist', histMode: 'rgb', colMode: 'off', spiral: 0, guides: {}, album: [], info: null, sens: 1, sort: 'name', sel: [], tab: 'grid', focus: null, multi: false, stars: new Set(), busy: false, dragId: null };
+  const S = { mode: 'photo', cur: null, view: 'orig', scope: 'hist', histMode: 'rgb', colMode: 'off', spiral: 0, guides: {}, album: [], info: null, off: new Set(), sens: 1, sort: 'name', sel: [], tab: 'grid', focus: null, multi: false, stars: new Set(), busy: false, dragId: null };
 
   function toast(msg) {
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800);
@@ -1264,7 +1312,7 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
   async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copied ' + text); } catch (e) { toast(text); } }
 
   /* ---------- about ---------- */
-  const VERSION = '1.2';
+  const VERSION = '1.4';
   document.title = 'Tessera ' + VERSION; $('verTag').textContent = 'v' + VERSION; $('aboutVer').textContent = VERSION;
   const dlg = $('aboutDlg');
   $('aboutBtn').onclick = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); };
@@ -1385,9 +1433,9 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
   }
 
   function renderPhoto() {
-    const R = S.cur; if (!R) return;
+    const R = S.cur; if (!R) return; closeDrift();
     const n = S.album.length, i = S.album.indexOf(R), st = stat(R), rn = S.info ? S.info.refN : 0, starred = S.stars.has(R.id);
-    $('fname').innerHTML = `${n > 1 ? (i + 1) + ' of ' + n + ' · ' : ''}${esc(R.name)}${n >= 5 || rn ? ` <span class="pill ${st}" title="Distance from ${rn ? 'your reference look (starred photos)' : 'this album’s typical look'}. See the Album tab.">${statLabel[st]} ${R.drift.toFixed(1)}</span>` : ''}`;
+    $('fname').innerHTML = `<span class="fn">${n > 1 ? (i + 1) + ' of ' + n + ' · ' : ''}${esc(R.name)}</span>${n >= 5 || rn ? `<span class="pill ${st}" role="button" tabindex="0" data-drift="${R.id}" title="What is drift?">${statLabel[st]} ${R.drift.toFixed(1)}</span>` : ''}`;
     $('rmCur').hidden = false; $('clearPhotos').hidden = false;
     const sb = $('starBtn'); sb.hidden = false; sb.setAttribute('aria-pressed', starred); sb.textContent = (starred ? '★' : '☆') + ' Reference';
     renderView(); renderInsights(); renderScope(); renderTone(); renderColor(); renderSubject(); renderSharp(); renderExif();
@@ -1613,15 +1661,20 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
     list = list.filter(f => !dup(f)); if (first) { S.focus = first.id; if (!S.multi) S.sel = [first.id]; toast(list.length ? 'Skipped photos already in the album' : first.name + ' is already in the album'); }
     const room = 40 - S.album.length; if (list.length > room) { toast('Album mode is tuned for about 30 photos, capped at 40'); list = list.slice(0, Math.max(0, room)); }
     if (!list.length) { if (first) { refreshAlbum(); if (S.mode === 'photo') showFocus(); } return; }
-    let firstNew = true;
+    let firstNew = true, done = 0;
+    const lb = $('loadbar'), lbText = $('loadText'), lbFill = $('loadFill');
+    const loadUI = () => { lb.hidden = false; lbText.textContent = `Loading photos: ${done} of ${list.length}`; lbFill.style.width = (done / list.length * 100) + '%'; };
+    loadUI();
     for (let i = 0; i < list.length; i++) {
       const msg = `Analysing ${i + 1} of ${list.length}…`; setStatus(msg); if (S.mode === 'photo' && firstNew) { $('busyText').textContent = msg + ' ' + list[i].name; $('busy').classList.add('on'); } await tick();
       try {
         const R = await Core.analyzeFile(list[i]); S.album.push(R);
         if (firstNew) { firstNew = false; S.focus = R.id; $('busy').classList.remove('on'); refreshAlbum(); if (S.mode === 'photo') await showFocus(); R.px = R === S.cur ? R.px : null; }
-        else R.px = null;
+        else { R.px = null; if ((i + 1) % 5 === 0) refreshAlbum(); }
       } catch (e) { toast(e.message); }
+      done++; loadUI();
     }
+    lb.hidden = true;
     $('busy').classList.remove('on'); setStatus(''); refreshAlbum(); if (S.mode === 'photo') renderPhoto();
   }
   function sortAlbum() {
@@ -1630,16 +1683,20 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
   }
   function refreshAlbum() {
     S.stars.forEach(id => { if (!getR(id)) S.stars.delete(id); });
-    S.info = Core.albumAnalyse(S.album, [...S.stars]); sortAlbum(); S.sel = S.sel.filter(id => getR(id));
+    S.info = Core.albumAnalyse(S.album, [...S.stars], S.off); sortAlbum(); S.sel = S.sel.filter(id => getR(id));
     if (!getR(S.focus)) S.focus = S.album.length ? S.album[0].id : null;
     if (!S.multi) S.sel = S.focus ? [S.focus] : [];
     $('resetRef').hidden = !S.stars.size;
     renderAlbum(); renderFilm();
     if (S.mode === 'photo' && S.cur && S.cur === getR(S.focus)) renderPhoto();
   }
-  const stat = r => Core.statusOf(r, S.sens), statLabel = { ok: 'OK', check: 'Check', off: 'Off' };
+  const stat = r => Core.statusOf(r, S.sens), statLabel = { ok: 'Match', check: 'Near', off: 'Far' };
 
+  const mixedNote = info => info.mixed ? `<p class="note warnnote" style="margin:0">${esc(info.mixed.label)} splits into two groups (${info.mixed.a} and ${info.mixed.b} photos). Drift is measured from the middle, so neither group may stand out.</p>` : '';
+  const groupChips = () => `<div class="grpchips" role="group" aria-label="Measures in drift"><span class="muted">Measures</span>${Core.GROUPS.map(G => `<button class="chip" data-grp="${G.k}" aria-pressed="${!S.off.has(G.k)}">${G.label}</button>`).join('')}${S.off.size ? '<button class="chip" data-grpreset>Reset</button>' : ''}</div>`;
+  function regroup() { closeDrift(); Core.applyDrift(S.album, S.info, S.off); renderAlbum(); renderFilm(); if (S.mode === 'photo' && S.cur) renderPhoto(); }
   function renderAlbum() {
+    closeDrift();
     if (!S.album.length) { albumBody.innerHTML = `<div class="empty">No photos yet. Use Add photos, or drop up to about 30 JPEGs anywhere on this page.</div>`; return; }
     const n = S.album.length, counts = { ok: 0, check: 0, off: 0 }; S.album.forEach(r => counts[stat(r)]++);
     const info = S.info, M = info.med, fmt = (k, d) => M[k] === null || M[k] === undefined ? 'n/a' : M[k].toFixed(d === undefined ? 1 : d);
@@ -1647,8 +1704,8 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
     let html = `<section class="card sum"><div style="display:flex;flex-direction:column;gap:8px"><h2>${rn ? 'Reference palette <span class="tag">★ ' + rn + ' starred</span>' : 'Album palette'}</h2>
       <div class="strip" style="height:30px">${info.palette.map(p => `<i style="width:${p.share * 100}%;background:${p.hex}" title="${p.hex} ${pct(p.share)}"></i>`).join('')}</div>
       <p class="note">${rn ? `Average of your ${rn} starred photo${rn > 1 ? 's' : ''}. Photos are measured against this look.` : `Average of all photos.${info.small ? ' Fewer than 5 photos: the typical look is unreliable.' : ''}`}</p>${rn ? '<div class="refnote"><button class="btn" data-resetref>Reset reference</button></div>' : ''}</div>
-      <div style="display:flex;flex-direction:column;gap:8px"><h2>${n} photo${n > 1 ? 's' : ''}: <span style="color:var(--ok)">${counts.ok} OK</span> · <span style="color:var(--warn)">${counts.check} check</span> · <span style="color:var(--bad)">${counts.off} off</span></h2>
-      <p class="note" style="margin:0">${rn ? 'Reference look (median of starred photos)' : 'Album median'}</p><dl class="stats" style="grid-template-columns:repeat(4,1fr)"><div><dt>Brightness</dt><dd>${fmt('bright')}</dd></div><div><dt>Contrast</dt><dd>${fmt('contrast')}</dd></div><div><dt>Chroma</dt><dd>${fmt('chroma')}</dd></div><div><dt>Warmth</dt><dd>${fmt('warmth', 0)}</dd></div></dl></div></section>
+      <div style="display:flex;flex-direction:column;gap:8px"><h2>${n} photo${n > 1 ? 's' : ''}: <span style="color:var(--ok)">${counts.ok} match</span> · <span style="color:var(--warn)">${counts.check} near</span> · <span style="color:var(--bad)">${counts.off} far</span></h2>
+      <p class="note" style="margin:0">${rn ? 'Drift is the distance from the reference look (median of starred photos).' : 'Drift is the distance from the album median.'}</p>${mixedNote(info)}<dl class="stats" style="grid-template-columns:repeat(4,1fr)"><div><dt>Brightness</dt><dd>${fmt('bright')}</dd></div><div><dt>Contrast</dt><dd>${fmt('contrast')}</dd></div><div><dt>Chroma</dt><dd>${fmt('chroma')}</dd></div><div><dt>Warmth</dt><dd>${fmt('warmth', 0)}</dd></div></dl>${groupChips()}</div></section>
       <div class="seg" id="albumTabs" style="align-self:flex-start" role="group" aria-label="Album view"><button data-t="grid" aria-pressed="${S.tab === 'grid'}">Overview</button><button data-t="seq" aria-pressed="${S.tab === 'seq'}">Sequence</button><button data-t="cmp" aria-pressed="${S.tab === 'cmp'}">Compare${S.multi && S.sel.length > 1 ? ' (' + S.sel.length + ')' : ''}</button></div>`;
     html += S.tab === 'grid' ? gridHTML() : S.tab === 'seq' ? seqHTML() : cmpHTML();
     if (S.tab !== 'cmp') html += detailHTML();
@@ -1662,15 +1719,15 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
     return `<div class="cardp ${ab >= 0 ? 'sel' : ''}" data-id="${r.id}" draggable="true" tabindex="0" role="button" aria-label="${esc(r.name)}, ${statLabel[st]}">
       <span class="idx">${i + 1}</span>${S.multi && ab >= 0 ? `<span class="ab">${LET[ab]}</span>` : ''}<button class="rm" data-rm="${r.id}" title="Remove from album" aria-label="Remove ${esc(r.name)}">×</button>
       <div class="im"><img src="${r.thumb}" alt="" draggable="false"></div>${stripHTML(r.palette)}<canvas data-spark="${r.id}"></canvas>
-      <div class="row"><span class="lft"><button class="star ${starred ? 'on' : ''}" data-star="${r.id}" aria-pressed="${starred}" title="${starred ? 'Remove from the reference look' : 'Star as a reference photo'}" aria-label="${starred ? 'Unstar' : 'Star'} ${esc(r.name)}">${starred ? '★' : '☆'}</button><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span></span><span class="pill ${st}" title="Drift ${drift} from the ${S.info.refN ? 'reference look' : 'album median'}">${statLabel[st]} ${drift}</span></div></div>`;
+      <div class="row"><span class="lft"><button class="star ${starred ? 'on' : ''}" data-star="${r.id}" aria-pressed="${starred}" title="${starred ? 'Remove from the reference look' : 'Star as a reference photo'}" aria-label="${starred ? 'Unstar' : 'Star'} ${esc(r.name)}">${starred ? '★' : '☆'}</button><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span></span><span class="pill ${st}" role="button" tabindex="0" data-drift="${r.id}" title="What is drift?">${statLabel[st]} ${drift}</span></div></div>`;
   }
   const gridHTML = () => `<div class="grid" id="grid">${S.album.map(cardHTML).join('')}</div>`;
 
   function detailHTML() {
-    if (!S.sel.length) return `<section class="card"><p class="note">Click a photo to see why it was flagged. Turn on Compare mode to pick 2 to 4 photos side by side.</p></section>`;
+    if (!S.sel.length) return `<section class="card"><p class="note">Click a photo to see how it differs from the album. Turn on Compare mode to pick 2 to 4 photos side by side.</p></section>`;
     const r = getR(S.sel.includes(S.focus) ? S.focus : S.sel[S.sel.length - 1]), st = stat(r), vs = S.info.refN ? 'reference' : 'album', starred = S.stars.has(r.id);
     const reasons = r.reasons.length ? r.reasons.map(x => `<li>${esc(x.text)} <span class="mono muted">(${Core.fmtDelta(x.delta)} vs ${vs}, ${x.z > 0 ? '+' : '−'}${Math.abs(x.z).toFixed(1)} SD)</span></li>`).join('') : `<li>Close to the ${vs} on every measure.</li>`;
-    return `<section class="card"><div class="card-head"><h2>${S.multi ? LET[S.sel.indexOf(r.id)] + ': ' : ''}${esc(r.name)} <span class="pill ${st}">${statLabel[st]} · drift ${r.drift.toFixed(2)}</span></h2>
+    return `<section class="card"><div class="card-head"><h2>${S.multi ? LET[S.sel.indexOf(r.id)] + ': ' : ''}${esc(r.name)} <span class="pill ${st}" role="button" tabindex="0" data-drift="${r.id}" title="What is drift?">${statLabel[st]} · drift ${r.drift.toFixed(2)}</span></h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-star="${r.id}" aria-pressed="${starred}">${starred ? '★ Reference photo' : '☆ Star as reference'}</button><button class="btn" data-open="${r.id}">Open in photo view</button>${S.multi && S.sel.length > 1 ? `<button class="btn primary" data-go="cmp">Compare ${S.sel.length}</button>` : ''}${S.multi ? '<button class="btn" data-clearsel>Clear selection</button>' : ''}</div></div>
       <ul class="insights">${reasons}</ul>${stripHTML(r.palette)}</section>`;
   }
@@ -1685,7 +1742,7 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
     let g = '';
     if (thresholds) {
       g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(thresholds[0])}" y2="${Y(thresholds[0])}" stroke="var(--warn)" stroke-dasharray="4 3" opacity=".7"/><line x1="${ml}" x2="${W - mr}" y1="${Y(thresholds[1])}" y2="${Y(thresholds[1])}" stroke="var(--bad)" stroke-dasharray="4 3" opacity=".7"/>`;
-      g += `<text x="${W - mr}" y="${Y(thresholds[0]) - 3}" text-anchor="end" font-size="9" fill="var(--warn)">check</text><text x="${W - mr}" y="${Y(thresholds[1]) - 3}" text-anchor="end" font-size="9" fill="var(--bad)">off</text>`;
+      g += `<text x="${W - mr}" y="${Y(thresholds[0]) - 3}" text-anchor="end" font-size="9" fill="var(--warn)">near</text><text x="${W - mr}" y="${Y(thresholds[1]) - 3}" text-anchor="end" font-size="9" fill="var(--bad)">far</text>`;
     } else {
       g += `<rect x="${ml}" y="${Y(med + sig)}" width="${W - ml - mr}" height="${Math.max(1, Y(med - sig) - Y(med + sig))}" fill="rgba(110,168,254,.13)"/><line x1="${ml}" x2="${W - mr}" y1="${Y(med)}" y2="${Y(med)}" stroke="var(--accent)" stroke-dasharray="4 3" opacity=".8"/>`;
     }
@@ -1697,9 +1754,9 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
   }
   function seqHTML() {
     const I = S.info, charts = [['Brightness', 'median L', 'bright', 1], ['Contrast', 'P95 – P5 of L', 'contrast', 1], ['Colourfulness', 'mean chroma ×100', 'chroma', 1], ['Warmth', 'warm − cool share, %', 'warmth', 0], ['Shadow tint b', 'blue ← → yellow', 'shB', 1], ['Highlight tint b', 'blue ← → yellow', 'hiB', 1], ['Palette fit', 'ΔE to album palette', 'palFit', 1]];
-    let h = `<p class="note">Running order left to right. Shaded band: the ${S.info.refN ? 'reference look' : 'album median'} ± one robust spread. Red and amber points are flagged photos.</p><div class="seqgrid">`;
+    let h = `<p class="note">Running order left to right. Shaded band: the ${S.info.refN ? 'reference look' : 'album median'} ± one robust spread. Amber points are Near and red points are Far.</p><div class="seqgrid">`;
     h += seqChart('Drift', 'combined distance', S.album.map(r => r.drift), 0, 1, [Core.T_CHECK / S.sens, Core.T_OFF / S.sens], 2);
-    for (const [t, s, k, dp] of charts) h += seqChart(t, s, S.album.map(r => r.m[k]), I.med[k], I.sigma[k], null, dp);
+    for (const [t, s, k, dp] of charts) if (!S.off.has(Core.METRICS.find(M => M.k === k).g)) h += seqChart(t, s, S.album.map(r => r.m[k]), I.med[k], I.sigma[k], null, dp);
     h += '</div>';
     const n = S.album.length;
     h += `<section class="card"><h2>Palette ribbon</h2><div class="thumbs">${S.album.map(r => `<div><img src="${r.thumb}" alt=""></div>`).join('')}</div><div class="ribbon" id="ribbon">${S.album.map(r => { const tot = r.palette.reduce((a, p) => a + p.share, 0) || 1; return `<button data-id="${r.id}" class="${S.sel.includes(r.id) ? 'sel' : ''}" title="${esc(r.name)}">${r.palette.map(p => `<i style="height:${p.share / tot * 100}%;background:${p.hex}"></i>`).join('')}</button>`; }).join('')}</div>
@@ -1735,11 +1792,38 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
       <section class="card"><h2>Measures</h2><div style="overflow-x:auto"><table class="t"><thead><tr><th>Measure</th>${L.map((_, i) => `<th class="c" style="color:${CMPC[i]}">${LET[i]}</th>`).join('')}<th>${n === 2 ? 'B − A' : 'Range'}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Amber: difference larger than the album’s typical spread for that measure.</p></section>`;
   }
 
+  /* drift popover: a brief explanation anchored to a drift pill. Any outside tap, scroll, key or resize closes it at once. */
+  let driftPop = null, driftAt = 0;
+  function closeDrift() { if (driftPop) { driftPop.remove(); driftPop = null; } }
+  function openDrift(el) {
+    const had = driftPop && driftPop.dataset.for === el.dataset.drift; closeDrift(); if (had) return;
+    const r = getR(+el.dataset.drift); if (!r || !S.info) return;
+    const st = stat(r), rn = S.info.refN, s = S.sens, a = (Core.T_CHECK / s).toFixed(1), b = (Core.T_OFF / s).toFixed(1);
+    const why = r.reasons.slice(0, 2).map(x => x.text).join(', ');
+    const d = document.createElement('div'); d.className = 'driftpop'; d.dataset.for = el.dataset.drift; d.setAttribute('role', 'dialog');
+    d.innerHTML = `<b>Drift ${r.drift.toFixed(1)} · ${statLabel[st]}</b><p>Distance from ${rn ? 'your reference look' : 'the album’s typical look'}, across the measures that are switched on.</p><p>${why ? 'Mostly: ' + esc(why) + '.' : 'Close on every measure.'}</p><p class="muted">Match under ${a}. Near under ${b}. Far from ${b}.${st === 'off' ? ' Far is not a fault, it may be intended.' : ''}</p>`;
+    document.body.appendChild(d); driftPop = d; driftAt = performance.now();
+    const q = el.getBoundingClientRect(), w = d.offsetWidth, h = d.offsetHeight, vw = innerWidth, vh = innerHeight;
+    let x = Math.min(Math.max(8, q.left + q.width / 2 - w / 2), vw - w - 8), y = q.bottom + 8; if (y + h > vh - 8) y = Math.max(8, q.top - h - 8);
+    d.style.left = x + 'px'; d.style.top = y + 'px';
+  }
+  document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('[data-drift]'); if (p) { e.stopPropagation(); e.preventDefault(); openDrift(p); } }, true);
+  document.addEventListener('keydown', e => {
+    const p = e.target.closest && e.target.closest('[data-drift]');
+    if (p && (e.key === 'Enter' || e.key === ' ')) { e.stopPropagation(); e.preventDefault(); openDrift(p); return; }
+    if (driftPop) closeDrift();
+  }, true);
+  document.addEventListener('pointerdown', e => { if (driftPop && !e.target.closest('.driftpop') && !e.target.closest('[data-drift]')) closeDrift(); }, true);
+  document.addEventListener('scroll', () => { if (driftPop && performance.now() - driftAt > 150) closeDrift(); }, true);
+  window.addEventListener('wheel', closeDrift, { passive: true }); window.addEventListener('touchmove', closeDrift, { passive: true }); window.addEventListener('resize', closeDrift);
+
   /* album events (delegated) */
   albumBody.addEventListener('click', e => {
     const t = e.target;
     const tab = t.closest('#albumTabs button'); if (tab) { S.tab = tab.dataset.t; if (S.tab === 'cmp' && !S.multi) setMulti(true); else renderAlbum(); return; }
     const sr = t.closest('[data-star]'); if (sr) { toggleStar(+sr.dataset.star); e.stopPropagation(); return; }
+    const gp = t.closest('[data-grp]'); if (gp) { const k = gp.dataset.grp; if (S.off.has(k)) S.off.delete(k); else if (S.off.size < Core.GROUPS.length - 1) S.off.add(k); else toast('At least one group stays on'); regroup(); return; }
+    if (t.closest('[data-grpreset]')) { S.off.clear(); regroup(); return; }
     if (t.closest('[data-resetref]')) { resetRef(); return; }
     const rm = t.closest('[data-rm]'); if (rm) { removePhoto(+rm.dataset.rm); e.stopPropagation(); return; }
     const op = t.closest('[data-open]'); if (op) { openInPhoto(getR(+op.dataset.open)); return; }
